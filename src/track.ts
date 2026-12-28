@@ -7,8 +7,8 @@
  * The same data in typed arrays is about 7 MB.
  *
  * Only the fields the app actually reads from history are kept. Popups are
- * shown for last-known locations, for the playback marker and for the closest
- * history point to a map click, so the full record is only ever needed one at
+ * shown for last-known locations, for the playback marker and for a clicked
+ * history point, so the full record is only ever needed one at
  * a time and can be materialised on demand with `at()`.
  */
 

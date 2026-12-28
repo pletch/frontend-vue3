@@ -92,6 +92,7 @@ import type {
   Map as MapLibreMap,
   Marker as MapLibreMarker,
   Popup as MapLibrePopup,
+  MapLayerMouseEvent,
   GeoJSONSource,
 } from "maplibre-gl";
 
@@ -106,7 +107,6 @@ import {
 } from "@/util";
 import * as bench from "@/bench";
 import type { Bounds, Coordinate, MapGeoData } from "@/geo";
-import type { Track } from "@/track";
 import type { Component } from "vue";
 
 /** A glyph and colour describing a device's current motion activity. */
@@ -120,6 +120,7 @@ type FeatureCollection = GeoJSON.FeatureCollection;
 import { toleranceForZoom } from "@/simplify";
 import { createSampler } from "@/sampler";
 import { padBounds, containsBounds, cullPath, cullPoints } from "@/cull";
+import { findNearestLocation } from "@/nearest";
 import LDeviceLocationPopup from "@/components/LDeviceLocationPopup.vue";
 import {
   PersonStandingIcon,
@@ -252,7 +253,8 @@ const getPopupProps = (user: User, device: Device, location: OTLocation) => ({
   timeZone: location.tzname ?? "",
   lat: location.lat,
   lon: location.lon,
-  alt: location.alt ?? 0,
+  // Left absent when unreported, so the popup omits it rather than showing 0.
+  alt: location.alt,
   battery: location.batt ?? 0,
   batteryStatus: location.bs ?? 0,
   speed: location.vel ?? 0,
@@ -697,6 +699,33 @@ const createArrowImage = (size = 24) => {
   return { width: size, height: size, data };
 };
 
+/**
+ * Zoom levels and the radius history points are drawn at there, in pixels.
+ * Shared by the layer's paint and the click tolerance.
+ */
+const HISTORY_POINT_RADIUS_STOPS: [number, number][] = [
+  [6, 1.5],
+  [12, 2.5],
+  [16, config.map.circleMarker?.radius || 4],
+];
+
+/**
+ * Radius history points are drawn at for a zoom level.
+ *
+ * @param zoom Map zoom level
+ * @returns Radius in pixels
+ */
+const historyPointRadius = (zoom: number): number => {
+  const stops = HISTORY_POINT_RADIUS_STOPS;
+  if (zoom <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    const [z0, r0] = stops[i - 1];
+    const [z1, r1] = stops[i];
+    if (zoom <= z1) return r0 + ((zoom - z0) / (z1 - z0)) * (r1 - r0);
+  }
+  return stops[stops.length - 1][1];
+};
+
 const initSourcesAndLayers = () => {
   if (!map) return;
   if (map.getSource("history-lines")) return;
@@ -829,12 +858,7 @@ const initSourcesAndLayers = () => {
         "interpolate",
         ["linear"],
         ["zoom"],
-        6,
-        1.5,
-        12,
-        2.5,
-        16,
-        config.map.circleMarker?.radius || 4,
+        ...HISTORY_POINT_RADIUS_STOPS.flat(),
       ],
       "circle-color": ["get", "color"],
       "circle-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.55, 14, 1],
@@ -1058,137 +1082,42 @@ const syncScaleControls = () => {
   });
 };
 
-// --- Clickable history points -------------------------------------------
-// The points layer draws plain circles, and MapLibre only surfaces features
-// through layer events, so a click on `history-points-layer` has to find the
-// recorded location behind it. The history is columnar (see `@/track`), so
-// the closest point is materialised on demand with `Track.at()` - the same
-// mechanism the playback marker already uses.
-
-/** A history-point match: the track and index behind a map click. */
-interface HistoryPointMatch {
-  track: Track;
-  index: number;
-  distancePx: number;
-}
-
-/**
- * Radius the history-point circles are drawn at for a zoom level.
- *
- * Mirrors the interpolation in `history-points-layer`'s paint so the click
- * tolerance follows the drawn size - circles are tiny when zoomed out.
- *
- * @param zoom Map zoom level
- * @returns Radius in pixels
- */
-const historyPointRadiusAtZoom = (zoom: number): number => {
-  const full = config.map.circleMarker?.radius || 4;
-  if (zoom <= 6) return 1.5;
-  if (zoom <= 12) return 1.5 + ((zoom - 6) / 6) * (2.5 - 1.5);
-  if (zoom <= 16) return 2.5 + ((zoom - 12) / 4) * (full - 2.5);
-  return full;
-};
-
-/**
- * Find the history location closest to a map click.
- *
- * Scans the tracks of every visible user in the loaded history and keeps the
- * point whose projected position falls within the drawn circle radius plus a
- * few pixels of padding. Points excluded by the accuracy filter are skipped,
- * so only what the layer actually shows can be matched.
- *
- * @param lngLat Where the user clicked
- * @returns Closest match, or null when nothing is near enough
- */
-const findNearestHistoryLocation = (
-  lngLat: { lng: number; lat: number }
-): HistoryPointMatch | null => {
-  const currentMap = map;
-  if (!currentMap) return null;
-  const thresholdPx = historyPointRadiusAtZoom(currentMap.getZoom()) + 3;
-  const click = currentMap.project([lngLat.lng, lngLat.lat]);
-  const minAccuracy = locationStore.minAccuracy;
-  const history = locationStore.locationHistory;
-  let best: HistoryPointMatch | null = null;
-
-  Object.keys(history).forEach((user) => {
-    if (isHiddenUser(user)) return;
-    Object.keys(history[user]).forEach((device) => {
-      const track = history[user][device];
-      for (let i = 0; i < track.length; i++) {
-        // NaN marks an unreported accuracy and never compares greater, so an
-        // unreported point stays matchable, exactly like in the layer.
-        if (minAccuracy !== null && track.acc[i] > minAccuracy) continue;
-        const point = currentMap.project([track.lon[i], track.lat[i]]);
-        const distancePx = Math.hypot(point.x - click.x, point.y - click.y);
-        if (
-          distancePx <= thresholdPx &&
-          (best === null || distancePx < best.distancePx)
-        ) {
-          best = { track, index: i, distancePx };
-        }
-      }
-    });
-  });
-
-  return best;
-};
+/** How far outside a history point's circle a click still counts, in pixels. */
+const HISTORY_POINT_CLICK_PADDING = 3;
 
 let historyPopup: MapLibrePopup | null = null;
-let historyPopupContainer: HTMLElement | null = null;
+let historyPopupUser: User | null = null;
 
-/** Close the open history-point popup, if any, and unmount its component. */
+/** Close the open history-point popup, if any. */
 const closeHistoryPopup = (): void => {
-  if (historyPopupContainer) render(null, historyPopupContainer);
-  if (historyPopup) historyPopup.remove();
-  historyPopup = null;
-  historyPopupContainer = null;
+  historyPopup?.remove();
 };
 
 /**
- * Popup props for a history point.
+ * Open the popup for a history point.
  *
- * `Track.at()` only keeps timestamp, position, speed, altitude and activity,
- * so battery stays null (the popup hides the row) and the address stays
- * empty, letting the popup geocode the point itself.
+ * Battery is not kept in the history, so its row is hidden, and the popup
+ * looks up the address itself.
  *
- * @param user Username
- * @param device Device name
  * @param location Location to describe
- * @returns Props for `LDeviceLocationPopup`
- */
-const getHistoryPopupProps = (
-  user: User,
-  device: Device,
-  location: OTLocation
-) => ({
-  ...getPopupProps(user, device, location),
-  battery: location.batt ?? null,
-  batteryStatus: location.bs ?? null,
-  speed: location.vel ?? null,
-});
-
-/**
- * Open the popup for a history point at its recorded position.
- *
- * @param user Username
- * @param device Device name
- * @param location Location to describe
+ * @param coordinate Where it is drawn
  */
 const openHistoryPopup = (
-  user: User,
-  device: Device,
-  location: OTLocation
+  location: OTLocation,
+  coordinate: Coordinate
 ): void => {
-  const currentMap = map;
-  if (!currentMap) return;
+  const { username: user, device } = location;
+  if (!map || !user || !device) return;
   closeHistoryPopup();
 
   const popupContainer = document.createElement("div");
-  const popupVnode = h(
-    LDeviceLocationPopup,
-    getHistoryPopupProps(user, device, location)
-  );
+  const popupVnode = h(LDeviceLocationPopup, {
+    ...getPopupProps(user, device, location),
+    // Absent rather than zero, so the popup hides the rows.
+    battery: location.batt,
+    batteryStatus: location.bs,
+    speed: location.vel,
+  });
   popupVnode.appContext = instance.appContext;
   render(popupVnode, popupContainer);
 
@@ -1197,17 +1126,45 @@ const openHistoryPopup = (
     className: "maplibre-popup-custom",
     maxWidth: "min(20rem, calc(100vw - 2rem))",
   })
-    .setLngLat([location.lon, location.lat])
-    .setDOMContent(popupContainer)
-    .addTo(currentMap);
-  // The nav panel overlays the top of the map, same as for the current-location
-  // popups.
-  popup.on("open", () => {
-    locationStore.isMobileNavOpen = false;
+    .setLngLat(coordinate)
+    .setDOMContent(popupContainer);
+  // Also fires when the user closes it, so the component is always unmounted.
+  popup.on("close", () => {
+    render(null, popupContainer);
+    if (historyPopup === popup) {
+      historyPopup = null;
+      historyPopupUser = null;
+    }
   });
+  popup.addTo(map);
 
   historyPopup = popup;
-  historyPopupContainer = popupContainer;
+  historyPopupUser = user;
+};
+
+/**
+ * Open the popup for the history point under a click, if there is one.
+ *
+ * @param e Click on the points layer
+ */
+const onHistoryPointClick = (e: MapLayerMouseEvent): void => {
+  if (!map) return;
+  // Clicks on a marker reach the map as well, and the newest history point
+  // usually sits right beneath one. The marker opens its own popup.
+  const target = e.originalEvent.target;
+  if (target instanceof Element && target.closest(".maplibregl-marker")) return;
+
+  const currentMap = map;
+  const match = findNearestLocation(locationStore.locationHistory, {
+    click: [e.lngLat.lng, e.lngLat.lat],
+    tolerance:
+      historyPointRadius(currentMap.getZoom()) + HISTORY_POINT_CLICK_PADDING,
+    project: (coordinate) => currentMap.project(coordinate),
+    minAccuracy: locationStore.minAccuracy,
+    isHidden: isHiddenUser,
+  });
+  const location = match?.track.at(match.index);
+  if (match && location) openHistoryPopup(location, match.coordinate);
 };
 
 onMounted(async () => {
@@ -1250,29 +1207,13 @@ onMounted(async () => {
     locationStore.isMobileNavOpen = false;
   });
 
-  // Clicking a history-point circle opens the recorded location behind it.
-  // The layer event only fires when a circle is actually hit and the points
-  // layer is visible, so no extra visibility check is needed.
-  map.on("click", "history-points-layer", (e) => {
-    const match = findNearestHistoryLocation(e.lngLat);
-    const location = match?.track.at(match.index) ?? null;
-    if (match && location) {
-      openHistoryPopup(match.track.user, match.track.device, location);
-    } else {
-      closeHistoryPopup();
-    }
+  // Layer events only fire while the layer is visible and a circle is hit.
+  map.on("click", "history-points-layer", onHistoryPointClick);
+  map.on("mousemove", "history-points-layer", (e) => {
+    e.target.getCanvas().style.cursor = "pointer";
   });
-
-  // Hover feedback: the map canvas has no cursor styling anywhere, so without
-  // this there is no visual cue that the points are clickable. Standard
-  // MapLibre pattern for interactive layers. Plain if-guards here on purpose:
-  // the vue/compiler-sfc used by this build has no optionalChainingAssign
-  // parser plugin, so `map?.x.y = z` fails to compile.
-  map.on("mousemove", "history-points-layer", () => {
-    if (map) map.getCanvas().style.cursor = "pointer";
-  });
-  map.on("mouseleave", "history-points-layer", () => {
-    if (map) map.getCanvas().style.cursor = "";
+  map.on("mouseleave", "history-points-layer", (e) => {
+    e.target.getCanvas().style.cursor = "";
   });
 
   map.on("load", () => {
@@ -1355,6 +1296,22 @@ watch(
 );
 
 watch(() => locationStore.playbackPoint, renderPlaybackMarker);
+
+// A history popup must not outlive the point it describes.
+watch(
+  () => [
+    locationStore.layers.points,
+    locationStore.historyReloadVersion,
+    locationStore.minAccuracy,
+  ],
+  closeHistoryPopup
+);
+watch(
+  () => locationStore.staleFilteredUsers,
+  () => {
+    if (historyPopupUser && isHiddenUser(historyPopupUser)) closeHistoryPopup();
+  }
+);
 
 onUnmounted(() => {
   closeHistoryPopup();

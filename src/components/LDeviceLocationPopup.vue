@@ -58,8 +58,10 @@
             {{ lat }}
             <br />
             {{ lon }}
-            <br />
-            {{ humanReadableAltitude(alt, locationStore.units) }}
+            <template v-if="typeof alt === 'number'">
+              <br />
+              {{ humanReadableAltitude(alt, locationStore.units) }}
+            </template>
           </span>
         </li>
         <li
@@ -220,7 +222,7 @@ const props = defineProps({
   },
   alt: {
     type: Number,
-    default: 0,
+    default: null,
   },
   address: {
     type: String,
