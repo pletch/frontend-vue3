@@ -91,6 +91,8 @@ import type MapLibreGL from "maplibre-gl";
 import type {
   Map as MapLibreMap,
   Marker as MapLibreMarker,
+  Popup as MapLibrePopup,
+  MapLayerMouseEvent,
   GeoJSONSource,
 } from "maplibre-gl";
 
@@ -118,6 +120,7 @@ type FeatureCollection = GeoJSON.FeatureCollection;
 import { toleranceForZoom } from "@/simplify";
 import { createSampler } from "@/sampler";
 import { padBounds, containsBounds, cullPath, cullPoints } from "@/cull";
+import { findNearestLocation } from "@/nearest";
 import LDeviceLocationPopup from "@/components/LDeviceLocationPopup.vue";
 import {
   PersonStandingIcon,
@@ -250,7 +253,8 @@ const getPopupProps = (user: User, device: Device, location: OTLocation) => ({
   timeZone: location.tzname ?? "",
   lat: location.lat,
   lon: location.lon,
-  alt: location.alt ?? 0,
+  // Left absent when unreported, so the popup omits it rather than showing 0.
+  alt: location.alt,
   battery: location.batt ?? 0,
   batteryStatus: location.bs ?? 0,
   speed: location.vel ?? 0,
@@ -695,6 +699,33 @@ const createArrowImage = (size = 24) => {
   return { width: size, height: size, data };
 };
 
+/**
+ * Zoom levels and the radius history points are drawn at there, in pixels.
+ * Shared by the layer's paint and the click tolerance.
+ */
+const HISTORY_POINT_RADIUS_STOPS: [number, number][] = [
+  [6, 1.5],
+  [12, 2.5],
+  [16, config.map.circleMarker?.radius || 4],
+];
+
+/**
+ * Radius history points are drawn at for a zoom level.
+ *
+ * @param zoom Map zoom level
+ * @returns Radius in pixels
+ */
+const historyPointRadius = (zoom: number): number => {
+  const stops = HISTORY_POINT_RADIUS_STOPS;
+  if (zoom <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    const [z0, r0] = stops[i - 1];
+    const [z1, r1] = stops[i];
+    if (zoom <= z1) return r0 + ((zoom - z0) / (z1 - z0)) * (r1 - r0);
+  }
+  return stops[stops.length - 1][1];
+};
+
 const initSourcesAndLayers = () => {
   if (!map) return;
   if (map.getSource("history-lines")) return;
@@ -827,12 +858,7 @@ const initSourcesAndLayers = () => {
         "interpolate",
         ["linear"],
         ["zoom"],
-        6,
-        1.5,
-        12,
-        2.5,
-        16,
-        config.map.circleMarker?.radius || 4,
+        ...HISTORY_POINT_RADIUS_STOPS.flat(),
       ],
       "circle-color": ["get", "color"],
       "circle-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0.55, 14, 1],
@@ -1056,6 +1082,91 @@ const syncScaleControls = () => {
   });
 };
 
+/** How far outside a history point's circle a click still counts, in pixels. */
+const HISTORY_POINT_CLICK_PADDING = 3;
+
+let historyPopup: MapLibrePopup | null = null;
+let historyPopupUser: User | null = null;
+
+/** Close the open history-point popup, if any. */
+const closeHistoryPopup = (): void => {
+  historyPopup?.remove();
+};
+
+/**
+ * Open the popup for a history point.
+ *
+ * Battery is not kept in the history, so its row is hidden, and the popup
+ * looks up the address itself.
+ *
+ * @param location Location to describe
+ * @param coordinate Where it is drawn
+ */
+const openHistoryPopup = (
+  location: OTLocation,
+  coordinate: Coordinate
+): void => {
+  const { username: user, device } = location;
+  if (!map || !user || !device) return;
+  closeHistoryPopup();
+
+  const popupContainer = document.createElement("div");
+  const popupVnode = h(LDeviceLocationPopup, {
+    ...getPopupProps(user, device, location),
+    // Absent rather than zero, so the popup hides the rows.
+    battery: location.batt,
+    batteryStatus: location.bs,
+    speed: location.vel,
+  });
+  popupVnode.appContext = instance.appContext;
+  render(popupVnode, popupContainer);
+
+  const popup = new maplibregl.Popup({
+    offset: 12,
+    className: "maplibre-popup-custom",
+    maxWidth: "min(20rem, calc(100vw - 2rem))",
+  })
+    .setLngLat(coordinate)
+    .setDOMContent(popupContainer);
+  // Also fires when the user closes it, so the component is always unmounted.
+  popup.on("close", () => {
+    render(null, popupContainer);
+    if (historyPopup === popup) {
+      historyPopup = null;
+      historyPopupUser = null;
+    }
+  });
+  popup.addTo(map);
+
+  historyPopup = popup;
+  historyPopupUser = user;
+};
+
+/**
+ * Open the popup for the history point under a click, if there is one.
+ *
+ * @param e Click on the points layer
+ */
+const onHistoryPointClick = (e: MapLayerMouseEvent): void => {
+  if (!map) return;
+  // Clicks on a marker reach the map as well, and the newest history point
+  // usually sits right beneath one. The marker opens its own popup.
+  const target = e.originalEvent.target;
+  if (target instanceof Element && target.closest(".maplibregl-marker")) return;
+
+  const currentMap = map;
+  const match = findNearestLocation(locationStore.locationHistory, {
+    click: [e.lngLat.lng, e.lngLat.lat],
+    tolerance:
+      historyPointRadius(currentMap.getZoom()) + HISTORY_POINT_CLICK_PADDING,
+    project: (coordinate) => currentMap.project(coordinate),
+    minAccuracy: locationStore.minAccuracy,
+    isHidden: isHiddenUser,
+  });
+  const location = match?.track.at(match.index);
+  if (match && location) openHistoryPopup(location, match.coordinate);
+};
+
 onMounted(async () => {
   if (!webglSupported) return;
 
@@ -1094,6 +1205,15 @@ onMounted(async () => {
 
   map.on("click", () => {
     locationStore.isMobileNavOpen = false;
+  });
+
+  // Layer events only fire while the layer is visible and a circle is hit.
+  map.on("click", "history-points-layer", onHistoryPointClick);
+  map.on("mousemove", "history-points-layer", (e) => {
+    e.target.getCanvas().style.cursor = "pointer";
+  });
+  map.on("mouseleave", "history-points-layer", (e) => {
+    e.target.getCanvas().style.cursor = "";
   });
 
   map.on("load", () => {
@@ -1177,7 +1297,24 @@ watch(
 
 watch(() => locationStore.playbackPoint, renderPlaybackMarker);
 
+// A history popup must not outlive the point it describes.
+watch(
+  () => [
+    locationStore.layers.points,
+    locationStore.historyReloadVersion,
+    locationStore.minAccuracy,
+  ],
+  closeHistoryPopup
+);
+watch(
+  () => locationStore.staleFilteredUsers,
+  () => {
+    if (historyPopupUser && isHiddenUser(historyPopupUser)) closeHistoryPopup();
+  }
+);
+
 onUnmounted(() => {
+  closeHistoryPopup();
   if (map) map.remove();
   activeMarkers.forEach((data) => render(null, data.popupContainer));
 });

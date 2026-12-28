@@ -7,9 +7,9 @@
  * The same data in typed arrays is about 7 MB.
  *
  * Only the fields the app actually reads from history are kept. Popups are
- * shown for last-known locations and for the playback marker, never for a
- * history point, so the full record is only ever needed one at a time and can
- * be materialised on demand with `at()`.
+ * shown for last-known locations, for the playback marker and for a clicked
+ * history point, so the full record is only ever needed one at
+ * a time and can be materialised on demand with `at()`.
  */
 
 // Motion activities come from a small fixed vocabulary, so they are interned
@@ -193,8 +193,8 @@ export class Track {
   /**
    * Materialise a single location as a plain object.
    *
-   * Used for the playback marker and its popup, which only ever need one
-   * location at a time.
+   * Used for the playback marker and for history-point popups, which only
+   * ever need one location at a time.
    *
    * @param index Index to read
    * @returns The location, or null if out of range
