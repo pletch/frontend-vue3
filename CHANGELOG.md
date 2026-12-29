@@ -49,6 +49,7 @@ Dates are in UTC.
 - Added "This month" and "Last month" to the date picker, and the date range arrows now step whole calendar months by month. Contributed by abernicht.
 - Added "Whole day" and "End now" to the date picker, which apply to the dates being picked. Contributed by abernicht.
 - Location popups can open the position in OpenStreetMap, Google Maps, Apple Maps or the device's own map app. Contributed by abernicht.
+- Fixed the route playback popup showing dark text on a dark background in dark mode.
 - Fixed parts of the interface following the operating system's dark mode setting instead of the toggle in the header. Contributed by abernicht.
 - History points now shrink and lose their outline as you zoom out, so dense tracks no longer turn into a solid mass.
 - Mobile: interactive controls now meet the 44px touch target minimum. Controls keep their visual size and gain a larger hit area on coarse pointers only, so the desktop layout is unchanged.
