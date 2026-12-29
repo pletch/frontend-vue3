@@ -141,6 +141,22 @@
         </li>
       </ul>
     </div>
+    <div class="mt-3 border-t border-separator pt-2 space-y-2">
+      <div class="flex items-center gap-2 text-sm text-gray-700">
+        <span class="text-gray-500">{{ $t("Open with") }}</span>
+        <select
+          class="rounded border border-gray-300 bg-white px-1 py-0.5 text-gray-700"
+          :aria-label="$t('Open with')"
+          @change="openTarget"
+        >
+          <option value="" selected>{{ $t("Choose…") }}</option>
+          <option value="osm">OpenStreetMap</option>
+          <option value="google">Google Maps</option>
+          <option value="apple">Apple Maps</option>
+          <option value="geo">{{ $t("Native app") }}</option>
+        </select>
+      </div>
+    </div>
     <div
       v-if="regions.length"
       class="border-t border-separator mt-4 pt-4 text-xs text-gray-500 italic"
@@ -342,4 +358,26 @@ const lastSeen = computed(() => {
   if (Number.isNaN(ms)) return null;
   return new Date(ms).toLocaleString(config.locale);
 });
+
+// "Open with" targets for the popup position; the user picks the app/browser.
+const openTargets = computed<Record<string, string>>(() => ({
+  osm: `https://www.openstreetmap.org/?mlat=${props.lat}&mlon=${props.lon}#map=17/${props.lat}/${props.lon}`,
+  google: `https://www.google.com/maps?q=${props.lat},${props.lon}`,
+  apple: `https://maps.apple.com/?ll=${props.lat},${props.lon}&q=${props.lat},${props.lon}`,
+  geo: `geo:${props.lat},${props.lon}?z=17`,
+}));
+
+const openTarget = (event: Event) => {
+  const select = event.target as HTMLSelectElement;
+  const key = select.value;
+  if (!key) return;
+  const url = openTargets.value[key];
+  if (!url) return;
+  if (key === "geo") {
+    window.location.href = url;
+  } else {
+    window.open(url, "_blank", "noopener");
+  }
+  select.value = "";
+};
 </script>

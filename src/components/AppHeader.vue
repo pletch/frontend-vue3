@@ -154,14 +154,30 @@
           :disabled-date="(date: Date) => date > new Date()"
           @open="showTimeRangePanel = false"
         >
-          <template #footer>
-            <button
-              class="mx-btn w-full py-1 text-xs font-semibold text-primary hover:bg-gray-50 border-t border-separator transition-colors"
-              type="button"
-              @click.stop.prevent="showTimeRangePanel = !showTimeRangePanel"
-            >
-              {{ showTimeRangePanel ? $t("Select date") : $t("Select time") }}
-            </button>
+          <template #footer="{ value, emit }">
+            <div class="flex gap-1 border-t border-separator">
+              <button
+                class="mx-btn flex-1 py-1 text-xs font-semibold text-primary hover:bg-gray-50 transition-colors"
+                type="button"
+                @click.stop.prevent="showTimeRangePanel = !showTimeRangePanel"
+              >
+                {{ showTimeRangePanel ? $t("Select date") : $t("Select time") }}
+              </button>
+              <button
+                class="mx-btn flex-1 py-1 text-xs font-semibold text-primary hover:bg-gray-50 transition-colors"
+                type="button"
+                @click.stop.prevent="emit(wholeDays(value))"
+              >
+                {{ $t("Whole day") }}
+              </button>
+              <button
+                class="mx-btn flex-1 py-1 text-xs font-semibold text-primary hover:bg-gray-50 transition-colors"
+                type="button"
+                @click.stop.prevent="emit(endingNow(value))"
+              >
+                {{ $t("End now") }}
+              </button>
+            </div>
           </template>
         </DatePicker>
         <button
@@ -353,6 +369,8 @@ import {
 import DatePicker from "vue-datepicker-next";
 import "vue-datepicker-next/index.css";
 import DropdownButton from "@/components/DropdownButton.vue";
+import { endingNow, shiftRange, wholeDays, wholeMonths } from "@/dateRange";
+import type { DateRange } from "@/dateRange";
 import { humanReadableDistance, getUnitSystem } from "@/util";
 import moment from "moment";
 
@@ -398,6 +416,22 @@ const shortcuts = computed(() => [
       const start = new Date(end);
       start.setHours(0, 0, 0, 0);
       return [start, end];
+    },
+  },
+  {
+    text: t("This month"),
+    onClick() {
+      const start = moment().startOf("month");
+      const end = moment().endOf("month");
+      return [start.toDate(), end.toDate()];
+    },
+  },
+  {
+    text: t("Last month"),
+    onClick() {
+      const start = moment().subtract(1, "month").startOf("month");
+      const end = moment().subtract(1, "month").endOf("month");
+      return [start.toDate(), end.toDate()];
     },
   },
   {
@@ -602,6 +636,22 @@ const selectedDevice = computed({
   set: (val) => locationStore.setSelectedDevice(val),
 });
 
+// The end of the selected range when it is made of whole months. Real-time
+// updates keep moving the stored end to the present, after which "This month"
+// could no longer be told apart from any other range starting on the 1st.
+let monthRangeEnd: Date | null = null;
+
+const applyDateRange = ([start, end]: DateRange) => {
+  monthRangeEnd = wholeMonths([start, end]) > 0 ? end : null;
+  if (end < new Date()) {
+    locationStore.realTimeUpdatesEnabled = false;
+  }
+  // Assigned together so that the history is only requested once.
+  locationStore.startDateTime = moment.utc(start).format("YYYY-MM-DDTHH:mm:ss");
+  locationStore.endDateTime = moment.utc(end).format("YYYY-MM-DDTHH:mm:ss");
+  locationStore.reloadData();
+};
+
 const dateTimeRange = computed({
   get: () => [
     moment.utc(locationStore.startDateTime).local().toDate(),
@@ -609,14 +659,7 @@ const dateTimeRange = computed({
   ],
   set: ([start, end]) => {
     if (start && end) {
-      const newEnd = moment(end).set("seconds", 59).utc();
-      if (newEnd.isBefore(moment.utc())) {
-        locationStore.realTimeUpdatesEnabled = false;
-      }
-      locationStore.setStartDateTime(
-        moment(start).utc().format("YYYY-MM-DDTHH:mm:ss")
-      );
-      locationStore.setEndDateTime(newEnd.format("YYYY-MM-DDTHH:mm:ss"));
+      applyDateRange([start, moment(end).set("seconds", 59).toDate()]);
     }
   },
 });
@@ -626,7 +669,8 @@ const dateTimeRange = computed({
  *
  * Stepping by the whole interval gives contiguous, non-overlapping windows, so
  * repeatedly pressing the arrow walks through history a day (or week, or
- * month) at a time without revisiting what was just shown.
+ * month) at a time without revisiting what was just shown. Whole calendar
+ * months step by month, whatever their length.
  *
  * @param {Number} direction -1 for backwards, 1 for forwards
  */
@@ -639,20 +683,8 @@ const shiftDateRange = (direction: number) => {
   if (direction > 0 && !canShiftForward.value) {
     return;
   }
-  const start = moment.utc(locationStore.startDateTime);
-  const end = moment.utc(locationStore.endDateTime);
-  const shiftMs = end.diff(start) * direction;
-
-  const newStart = start.clone().add(shiftMs, "milliseconds");
-  const newEnd = end.clone().add(shiftMs, "milliseconds");
-
-  if (newEnd.isBefore(moment.utc())) {
-    locationStore.realTimeUpdatesEnabled = false;
-  }
-
-  locationStore.startDateTime = newStart.format("YYYY-MM-DDTHH:mm:ss");
-  locationStore.endDateTime = newEnd.format("YYYY-MM-DDTHH:mm:ss");
-  locationStore.reloadData();
+  const [start, end] = dateTimeRange.value;
+  applyDateRange(shiftRange([start, monthRangeEnd ?? end], direction));
 };
 
 const fitView = () => {

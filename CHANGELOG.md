@@ -45,6 +45,11 @@ Dates are in UTC.
 - Added arrows along the history line showing direction of travel (`map.directionArrows`).
 - History points can now be clicked to show their recorded details, and show a pointer cursor on hover. Contributed by abernicht.
 - Location popups no longer show an altitude of 0 when none was reported.
+- Route playback speed can be set from 0.25x to 2x. Contributed by abernicht.
+- Added "This month" and "Last month" to the date picker, and the date range arrows now step whole calendar months by month. Contributed by abernicht.
+- Added "Whole day" and "End now" to the date picker, which apply to the dates being picked. Contributed by abernicht.
+- Location popups can open the position in OpenStreetMap, Google Maps, Apple Maps or the device's own map app. Contributed by abernicht.
+- Fixed parts of the interface following the operating system's dark mode setting instead of the toggle in the header. Contributed by abernicht.
 - History points now shrink and lose their outline as you zoom out, so dense tracks no longer turn into a solid mass.
 - Mobile: interactive controls now meet the 44px touch target minimum. Controls keep their visual size and gain a larger hit area on coarse pointers only, so the desktop layout is unchanged.
 - Mobile: the map zoom and compass buttons are hidden on touch devices, where pinch-zoom is the natural gesture and they only take up a corner of an already small map.

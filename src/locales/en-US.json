@@ -85,5 +85,13 @@
   "units.label": "Units",
   "units.metric": "Metric",
   "units.imperial": "Imperial",
-  "units.automatic": "Automatic ({system})"
+  "units.automatic": "Automatic ({system})",
+  "This month": "This month",
+  "Last month": "Last month",
+  "Playback speed": "Playback speed",
+  "Open with": "Open with",
+  "Choose…": "Choose…",
+  "Native app": "Native app",
+  "Whole day": "Whole day",
+  "End now": "End now"
 }
