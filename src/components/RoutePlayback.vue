@@ -19,9 +19,25 @@
         :aria-label="$t('Playback position')"
         @input="pausePlayback"
       />
-      <span v-if="currentTime" class="text-xs text-center text-gray-500 mt-1">
-        {{ currentTime }}
-      </span>
+      <div
+        v-if="currentTime"
+        class="flex items-center justify-center gap-2 text-xs text-gray-500 mt-1"
+      >
+        <span class="truncate">{{ currentTime }}</span>
+        <span class="shrink-0">{{ $t("Speed") }}</span>
+        <select
+          v-model.number="playbackSpeed"
+          class="rounded border border-gray-300 bg-white text-gray-700 px-1 py-0.5 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-200"
+          :aria-label="$t('Playback speed')"
+        >
+          <option :value="0.25">0.25×</option>
+          <option :value="0.5">0.5×</option>
+          <option :value="0.75">0.75×</option>
+          <option :value="1">1×</option>
+          <option :value="1.5">1.5×</option>
+          <option :value="2">2×</option>
+        </select>
+      </div>
     </div>
   </div>
 </template>
@@ -63,6 +79,27 @@ const currentTime = computed(() =>
     : ""
 );
 
+// Playback speed factor; the base rate is 100 ms per point.
+const playbackSpeed = ref(1);
+
+const pausePlayback = () => {
+  isPlaying.value = false;
+  if (interval) clearInterval(interval);
+  interval = null;
+};
+
+const startInterval = () => {
+  if (interval) clearInterval(interval);
+  const delay = Math.max(10, Math.round(100 / playbackSpeed.value));
+  interval = setInterval(() => {
+    if (currentIndex.value < history.value.length - 1) {
+      currentIndex.value++;
+    } else {
+      pausePlayback();
+    }
+  }, delay);
+};
+
 const togglePlayback = () => {
   if (isPlaying.value) {
     pausePlayback();
@@ -71,20 +108,14 @@ const togglePlayback = () => {
       currentIndex.value = 0;
     }
     isPlaying.value = true;
-    interval = setInterval(() => {
-      if (currentIndex.value < history.value.length - 1) {
-        currentIndex.value++;
-      } else {
-        pausePlayback();
-      }
-    }, 100);
+    startInterval();
   }
 };
 
-const pausePlayback = () => {
-  isPlaying.value = false;
-  if (interval) clearInterval(interval);
-};
+// Changing the speed during playback restarts the interval with the new delay.
+watch(playbackSpeed, () => {
+  if (isPlaying.value) startInterval();
+});
 
 onUnmounted(() => {
   if (interval) clearInterval(interval);

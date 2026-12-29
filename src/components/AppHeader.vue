@@ -401,6 +401,22 @@ const shortcuts = computed(() => [
     },
   },
   {
+    text: t("This month"),
+    onClick() {
+      const start = moment().startOf("month");
+      const end = moment().endOf("day");
+      return [start.toDate(), end.toDate()];
+    },
+  },
+  {
+    text: t("Last month"),
+    onClick() {
+      const start = moment().subtract(1, "month").startOf("month");
+      const end = moment().subtract(1, "month").endOf("month");
+      return [start.toDate(), end.toDate()];
+    },
+  },
+  {
     text: t("4 hours"),
     onClick() {
       const end = new Date();
