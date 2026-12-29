@@ -405,9 +405,9 @@ const renderPlaybackMarker = () => {
         ? humanReadableAltitude(point.alt, locationStore.units)
         : "0 m";
     const time = new Date(point.tst * 1000).toLocaleString();
-    const popupHtml = `<div class="text-gray-900 text-center">
-      <div class="font-bold border-b border-gray-200 pb-1 mb-1 text-sm">${time}</div>
-      <div class="text-xs text-gray-600 font-medium">${speed} &bull; ${alt}</div>
+    const popupHtml = `<div class="text-gray-900 dark:text-gray-100 text-center">
+      <div class="font-bold border-b border-gray-200 dark:border-gray-600 pb-1 mb-1 text-sm">${time}</div>
+      <div class="text-xs text-gray-600 dark:text-gray-300 font-medium">${speed} &bull; ${alt}</div>
     </div>`;
 
     const popup = new maplibregl.Popup({
@@ -433,9 +433,9 @@ const renderPlaybackMarker = () => {
         ? humanReadableAltitude(point.alt, locationStore.units)
         : "0 m";
     const time = new Date(point.tst * 1000).toLocaleString();
-    const popupHtml = `<div class="text-gray-900 text-center">
-      <div class="font-bold border-b border-gray-200 pb-1 mb-1 text-sm">${time}</div>
-      <div class="text-xs text-gray-600 font-medium">${speed} &bull; ${alt}</div>
+    const popupHtml = `<div class="text-gray-900 dark:text-gray-100 text-center">
+      <div class="font-bold border-b border-gray-200 dark:border-gray-600 pb-1 mb-1 text-sm">${time}</div>
+      <div class="text-xs text-gray-600 dark:text-gray-300 font-medium">${speed} &bull; ${alt}</div>
     </div>`;
 
     playbackMarker.getPopup().setHTML(popupHtml);
