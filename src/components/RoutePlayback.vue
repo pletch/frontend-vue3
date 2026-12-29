@@ -2,7 +2,7 @@
   <div v-if="history.length > 0" :class="containerClass">
     <button
       @click="togglePlayback"
-      class="touch-target shrink-0 text-primary hover:text-blue-600 focus:outline-none transition-colors"
+      class="touch-target shrink-0 text-primary hover:text-blue-600 dark:text-gray-100 dark:hover:text-blue-300 focus:outline-none transition-colors"
       type="button"
       :title="isPlaying ? $t('Pause') : $t('Play')"
     >
@@ -21,7 +21,7 @@
       />
       <div
         v-if="currentTime"
-        class="flex items-center justify-center gap-2 text-xs text-gray-500 mt-1"
+        class="flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-300 mt-1"
       >
         <span class="truncate">{{ currentTime }}</span>
         <span class="shrink-0">{{ $t("Speed") }}</span>

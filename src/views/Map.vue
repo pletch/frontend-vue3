@@ -372,6 +372,26 @@ const renderMarkers = () => {
 
 let playbackMarker: MapLibreMarker | null = null;
 
+/**
+ * Contents of the playback marker's popup.
+ *
+ * Altitude is left out when none was recorded, rather than shown as 0.
+ *
+ * @param point Location being played back
+ * @returns HTML for the popup
+ */
+const playbackPopupHtml = (point: OTLocation): string => {
+  const time = new Date(point.tst * 1000).toLocaleString();
+  const details = [humanReadableSpeed(point.vel || 0, locationStore.units)];
+  if (typeof point.alt === "number") {
+    details.push(humanReadableAltitude(point.alt, locationStore.units));
+  }
+  return `<div class="text-gray-900 dark:text-gray-100 text-center">
+      <div class="font-bold border-b border-gray-200 dark:border-gray-600 pb-1 mb-1 text-sm">${time}</div>
+      <div class="text-xs text-gray-600 dark:text-gray-300 font-medium">${details.join(" &bull; ")}</div>
+    </div>`;
+};
+
 const renderPlaybackMarker = () => {
   if (!map) return;
   const point = locationStore.playbackPoint;
@@ -399,23 +419,12 @@ const renderPlaybackMarker = () => {
     const el = document.createElement("div");
     render(vnode, el);
 
-    const speed = humanReadableSpeed(point.vel || 0, locationStore.units);
-    const alt =
-      point.alt !== undefined
-        ? humanReadableAltitude(point.alt, locationStore.units)
-        : "0 m";
-    const time = new Date(point.tst * 1000).toLocaleString();
-    const popupHtml = `<div class="text-gray-900 dark:text-gray-100 text-center">
-      <div class="font-bold border-b border-gray-200 dark:border-gray-600 pb-1 mb-1 text-sm">${time}</div>
-      <div class="text-xs text-gray-600 dark:text-gray-300 font-medium">${speed} &bull; ${alt}</div>
-    </div>`;
-
     const popup = new maplibregl.Popup({
       closeButton: false,
       closeOnClick: false,
       offset: 10,
       className: "playback-popup",
-    }).setHTML(popupHtml);
+    }).setHTML(playbackPopupHtml(point));
 
     playbackMarker = new maplibregl.Marker({ element: el })
       .setLngLat([point.lon, point.lat])
@@ -427,18 +436,7 @@ const renderPlaybackMarker = () => {
     render(vnode, playbackMarker.getElement());
     playbackMarker.setLngLat([point.lon, point.lat]);
 
-    const speed = humanReadableSpeed(point.vel || 0, locationStore.units);
-    const alt =
-      point.alt !== undefined
-        ? humanReadableAltitude(point.alt, locationStore.units)
-        : "0 m";
-    const time = new Date(point.tst * 1000).toLocaleString();
-    const popupHtml = `<div class="text-gray-900 dark:text-gray-100 text-center">
-      <div class="font-bold border-b border-gray-200 dark:border-gray-600 pb-1 mb-1 text-sm">${time}</div>
-      <div class="text-xs text-gray-600 dark:text-gray-300 font-medium">${speed} &bull; ${alt}</div>
-    </div>`;
-
-    playbackMarker.getPopup().setHTML(popupHtml);
+    playbackMarker.getPopup().setHTML(playbackPopupHtml(point));
   }
 };
 
