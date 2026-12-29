@@ -145,7 +145,7 @@
       <div class="flex items-center gap-2 text-sm text-gray-700">
         <span class="text-gray-500">{{ $t("Open with") }}</span>
         <select
-          class="rounded border border-gray-300 bg-white px-1 py-0.5 text-gray-700 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-200"
+          class="rounded border border-gray-300 bg-white px-1 py-0.5 text-gray-700"
           :aria-label="$t('Open with')"
           @change="openTarget"
         >
@@ -363,7 +363,7 @@ const lastSeen = computed(() => {
 const openTargets = computed<Record<string, string>>(() => ({
   osm: `https://www.openstreetmap.org/?mlat=${props.lat}&mlon=${props.lon}#map=17/${props.lat}/${props.lon}`,
   google: `https://www.google.com/maps?q=${props.lat},${props.lon}`,
-  apple: `https://maps.apple.com/?ll=${props.lat},${props.lon}`,
+  apple: `https://maps.apple.com/?ll=${props.lat},${props.lon}&q=${props.lat},${props.lon}`,
   geo: `geo:${props.lat},${props.lon}?z=17`,
 }));
 
@@ -380,5 +380,4 @@ const openTarget = (event: Event) => {
   }
   select.value = "";
 };
-
 </script>
