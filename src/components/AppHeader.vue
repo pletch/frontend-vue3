@@ -109,6 +109,30 @@
               {{ $t("filters.accuracyHint") }}
             </p>
           </div>
+          <div class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2">
+            <label
+              :for="accentSelectId"
+              class="flex items-center justify-between gap-3 text-sm text-gray-800"
+            >
+              <span class="whitespace-nowrap">{{ $t("Accent color") }}</span>
+              <select
+                :id="accentSelectId"
+                :value="accentColor"
+                class="rounded border border-gray-300 bg-white px-1 py-0.5 text-sm cursor-pointer"
+                @change="
+                  onAccentChange(($event.target as HTMLSelectElement).value)
+                "
+              >
+                <option
+                  v-for="option in accentOptions"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+            </label>
+          </div>
         </DropdownButton>
       </div>
       <div
@@ -276,7 +300,7 @@
         </select>
       </div>
     </nav>
-    <nav class="flex items-center space-x-4 px-2">
+    <nav class="flex items-center space-x-2 px-1 sm:space-x-4 sm:px-2">
       <div
         v-if="config.showDistanceTravelled && locationStore.distanceTravelled"
         class="text-right text-xs leading-tight"
@@ -308,7 +332,7 @@
           }}
         </span>
       </div>
-      <div class="flex items-center px-1">
+      <div class="flex items-center sm:px-1">
         <button
           class="touch-target p-2 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white text-white"
           type="button"
@@ -324,7 +348,7 @@
           <SunIcon v-else class="w-5 h-5" aria-hidden="true" role="img" />
         </button>
       </div>
-      <div class="flex items-center px-2">
+      <div class="flex items-center sm:px-2">
         <button
           class="touch-target p-2 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white text-white"
           type="button"
@@ -338,8 +362,29 @@
           />
         </button>
       </div>
+      <div class="flex items-center sm:px-2">
+        <button
+          class="touch-target p-2 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white text-white"
+          type="button"
+          :title="$t('Statistics')"
+          @click="showStats = !showStats"
+        >
+          <ActivityIcon
+            class="w-5 h-5"
+            :aria-label="$t('Statistics')"
+            role="img"
+          />
+        </button>
+      </div>
     </nav>
   </header>
+  <StatsGraph
+    v-if="showStats"
+    :zoomed="beforeZoom !== null"
+    @close="showStats = false"
+    @select-range="zoomToRange"
+    @reset-zoom="resetZoom"
+  />
 </template>
 
 <script setup lang="ts">
@@ -350,6 +395,7 @@ import { useWindowSize, useDark, useToggle } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import config from "@/config";
 import {
+  ActivityIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   CalendarIcon,
@@ -369,6 +415,8 @@ import {
 import DatePicker from "vue-datepicker-next";
 import "vue-datepicker-next/index.css";
 import DropdownButton from "@/components/DropdownButton.vue";
+import StatsGraph from "@/components/StatsGraph.vue";
+import { ACCENT_OPTIONS, applyAccent, getStoredAccent } from "@/accent";
 import { endingNow, shiftRange, wholeDays, wholeMonths } from "@/dateRange";
 import type { DateRange } from "@/dateRange";
 import { humanReadableDistance, getUnitSystem } from "@/util";
@@ -395,6 +443,7 @@ const showMobileNav = computed({
   set: (value) => (locationStore.isMobileNavOpen = value),
 });
 const showTimeRangePanel = ref(false);
+const showStats = ref(false);
 
 const shortcuts = computed(() => [
   {
@@ -641,7 +690,12 @@ const selectedDevice = computed({
 // could no longer be told apart from any other range starting on the 1st.
 let monthRangeEnd: Date | null = null;
 
+// What was shown before zooming in on the statistics graph. Choosing any other
+// range ends the zoom.
+const beforeZoom = ref<{ range: DateRange; realTime: boolean } | null>(null);
+
 const applyDateRange = ([start, end]: DateRange) => {
+  beforeZoom.value = null;
   monthRangeEnd = wholeMonths([start, end]) > 0 ? end : null;
   if (end < new Date()) {
     locationStore.realTimeUpdatesEnabled = false;
@@ -685,6 +739,35 @@ const shiftDateRange = (direction: number) => {
   }
   const [start, end] = dateTimeRange.value;
   applyDateRange(shiftRange([start, monthRangeEnd ?? end], direction));
+};
+
+const zoomToRange = (range: DateRange) => {
+  const [start, end] = dateTimeRange.value;
+  // Zooming in further still resets to where the first zoom started.
+  const previous = beforeZoom.value ?? {
+    range: [start, monthRangeEnd ?? end] as DateRange,
+    realTime: locationStore.realTimeUpdatesEnabled,
+  };
+  applyDateRange(range);
+  beforeZoom.value = previous;
+};
+
+const resetZoom = () => {
+  if (!beforeZoom.value) return;
+  const { range, realTime } = beforeZoom.value;
+  applyDateRange(range);
+  locationStore.realTimeUpdatesEnabled = realTime;
+};
+
+// Accent color UI; the actual apply/read logic lives in "@/accent".
+const accentSelectId = "accent-color";
+const accentColor = ref(getStoredAccent());
+const accentOptions = computed(() =>
+  ACCENT_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))
+);
+const onAccentChange = (value: string) => {
+  accentColor.value = value;
+  applyAccent(value, config.primaryColor);
 };
 
 const fitView = () => {
