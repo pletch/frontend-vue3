@@ -176,7 +176,7 @@ const amp = 0.8;
 const yBase = height * 0.9;
 
 const containerClass = [
-  "fixed bottom-28 left-1/2 -translate-x-1/2 z-[1000]",
+  "fixed above-playback left-1/2 -translate-x-1/2 z-[1000]",
   "w-[calc(100%-1.5rem)] max-w-2xl",
   "rounded-xl border px-4 py-3 shadow-xl",
   "bg-white border-gray-200",

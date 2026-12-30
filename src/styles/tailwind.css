@@ -148,14 +148,62 @@
    padding its interior: for an abs-positioned box the bottom offset resolves
    against the margin edge, so this shifts the whole box up. */
 .safe-bottom {
-  margin-bottom: env(safe-area-inset-bottom, 0px);
+  margin-bottom: var(--map-inset);
 }
 .safe-inset-bottom {
-  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(1.5rem + var(--page-inset));
+}
+.above-playback {
+  bottom: calc(7rem + var(--page-inset));
 }
 .maplibregl-ctrl-bottom-right,
 .maplibregl-ctrl-bottom-left {
+  padding-bottom: var(--map-inset);
+}
+
+/* On phones the playback bar is as wide as the screen, so it has to sit
+   higher to leave the map attribution visible below it. */
+@media (max-width: 639px) {
+  .safe-inset-bottom {
+    bottom: calc(2.5rem + var(--page-inset));
+  }
+  .above-playback {
+    bottom: calc(8rem + var(--page-inset));
+  }
+}
+
+/* HEADER AT THE BOTTOM
+ *
+ * Optional on phones held upright. The header stays part of the page column,
+ * so the map ends above it and only what is fixed to the page has to move.
+ */
+:root {
+  /* Space to keep clear at the bottom of the map, and of the whole page. */
+  --map-inset: env(safe-area-inset-bottom, 0px);
+  --page-inset: env(safe-area-inset-bottom, 0px);
+  --header-height: 50px;
+}
+.header-at-bottom {
+  --map-inset: 0px;
+  --page-inset: calc(
+    var(--header-height) + env(safe-area-inset-bottom, 0px)
+  );
+}
+/* 100vh reaches behind the browser's own toolbar, which would hide the
+   header. */
+.header-at-bottom #app {
+  height: 100dvh;
+}
+.header-bottom {
+  flex-shrink: 0;
+  height: var(--page-inset);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.mobile-nav {
+  max-height: calc(100vh - var(--header-height));
+  max-height: calc(
+    100dvh - var(--header-height) - env(safe-area-inset-bottom, 0px)
+  );
 }
 
 /* Very narrow phones (e.g. a 320px iPhone SE) need one more step down before

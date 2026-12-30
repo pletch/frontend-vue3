@@ -1,6 +1,11 @@
 <template>
   <header
-    class="flex items-center justify-between px-4 h-[50px] bg-primary text-white shadow-sm sticky top-0 z-50"
+    :class="[
+      'flex items-center justify-between px-4 bg-primary text-white shadow-sm sticky',
+      headerAtBottom ? 'header-bottom order-last' : 'h-[50px] top-0',
+      // An open menu covers the playback bar and the statistics graph.
+      isSmallScreen && showMobileNav ? 'z-[1100]' : 'z-50',
+    ]"
   >
     <div v-if="isSmallScreen" class="flex items-center px-2">
       <button
@@ -15,7 +20,7 @@
       v-if="!isSmallScreen || showMobileNav"
       :class="[
         isSmallScreen
-          ? 'absolute top-[50px] left-0 w-full flex flex-col bg-primary text-white p-4 border-b border-separator shadow-md z-40 space-y-4'
+          ? mobileNavClass
           : 'flex flex-grow items-center space-x-4 ml-4',
       ]"
     >
@@ -37,11 +42,12 @@
           {{ $t("Fit view") }}
         </button>
       </div>
-      <div class="flex items-center space-x-2 px-2">
+      <div :class="menuRowClass">
         <LayersIcon class="w-5 h-5" aria-hidden="true" role="img" />
         <DropdownButton
           :label="$t('Display settings')"
           :title="$t('Show/hide layers')"
+          :in-place="isSmallScreen"
         >
           <label
             v-for="option in layerSettingsOptions"
@@ -131,6 +137,21 @@
                   {{ option.label }}
                 </option>
               </select>
+            </label>
+          </div>
+          <div
+            v-if="isPortraitPhone"
+            class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2"
+          >
+            <label
+              class="flex items-center justify-between gap-3 text-sm text-gray-800"
+            >
+              <span class="whitespace-nowrap">{{ $t("Header at bottom") }}</span>
+              <input
+                v-model="headerBottom"
+                type="checkbox"
+                class="accent-primary cursor-pointer"
+              />
             </label>
           </div>
         </DropdownButton>
@@ -242,9 +263,13 @@
           <PlayIcon v-else class="w-4 h-4" aria-hidden="true" role="img" />
         </button>
       </div>
-      <div class="flex items-center space-x-2 px-2">
+      <div :class="menuRowClass">
         <UserIcon class="w-5 h-5" aria-hidden="true" role="img" />
-        <DropdownButton :label="userSelectionLabel" :title="$t('Select users')">
+        <DropdownButton
+          :label="userSelectionLabel"
+          :title="$t('Select users')"
+          :in-place="isSmallScreen"
+        >
           <label :class="[userOptionClass, 'border-b border-separator']">
             <input
               type="checkbox"
@@ -281,23 +306,39 @@
       </div>
       <div
         v-if="locationStore.selectedUser"
-        class="flex items-center space-x-2 px-2"
+        :class="menuRowClass"
       >
         <SmartphoneIcon class="w-5 h-5" aria-hidden="true" role="img" />
-        <select
-          v-model="selectedDevice"
-          class="form-select"
+        <DropdownButton
+          :label="deviceSelectionLabel"
           :title="$t('Select device')"
+          :in-place="isSmallScreen"
         >
-          <option :value="null">{{ $t("Show all") }}</option>
-          <option
+          <label :class="[userOptionClass, 'border-b border-separator']">
+            <input
+              type="radio"
+              name="device-select"
+              class="mr-3 cursor-pointer accent-primary"
+              :checked="selectedDevice === null"
+              @change="selectedDevice = null"
+            />
+            {{ $t("Show all") }}
+          </label>
+          <label
             v-for="device in locationStore.devices[locationStore.selectedUser]"
             :key="`${locationStore.selectedUser}-${device}`"
-            :value="device"
+            :class="userOptionClass"
           >
+            <input
+              type="radio"
+              name="device-select"
+              class="mr-3 cursor-pointer accent-primary"
+              :checked="selectedDevice === device"
+              @change="selectedDevice = device"
+            />
             {{ device }}
-          </option>
-        </select>
+          </label>
+        </DropdownButton>
       </div>
     </nav>
     <nav class="flex items-center space-x-2 px-1 sm:space-x-4 sm:px-2">
@@ -417,6 +458,7 @@ import "vue-datepicker-next/index.css";
 import DropdownButton from "@/components/DropdownButton.vue";
 import StatsGraph from "@/components/StatsGraph.vue";
 import { ACCENT_OPTIONS, applyAccent, getStoredAccent } from "@/accent";
+import { headerAtBottom, headerBottom, isPortraitPhone } from "@/ui";
 import { endingNow, shiftRange, wholeDays, wholeMonths } from "@/dateRange";
 import type { DateRange } from "@/dateRange";
 import { humanReadableDistance, getUnitSystem } from "@/util";
@@ -596,6 +638,24 @@ const shortcuts = computed(() => [
 
 const isSmallScreen = computed(() => width.value < 1300);
 
+// Opens towards the map from whichever edge the header is on, and scrolls once
+// it fills the screen.
+const mobileNavClass = computed(() => [
+  "absolute left-0 w-full mobile-nav overflow-y-auto overscroll-contain",
+  "flex flex-col bg-primary text-white p-4 space-y-4 shadow-md z-40",
+  headerAtBottom.value
+    ? "bottom-full border-t border-separator"
+    : "top-[50px] border-b border-separator",
+]);
+
+// A menu opened in place makes its row taller, so the icon lines up with the
+// button's text instead of the middle of the row.
+const menuRowClass = computed(() =>
+  isSmallScreen.value
+    ? "flex items-baseline space-x-2 px-2 [&>svg]:shrink-0 [&>svg]:translate-y-1"
+    : "flex items-center space-x-2 px-2"
+);
+
 // Accuracy thresholds worth offering, strictest first, so the slider reads
 // left to right as "keep less" to "keep everything". Metres, because that is
 // what the recorder reports; only the label is converted.
@@ -683,6 +743,11 @@ const selectedUser = computed({
 const selectedDevice = computed({
   get: () => locationStore.selectedDevice,
   set: (val) => locationStore.setSelectedDevice(val),
+});
+
+const deviceSelectionLabel = computed(() => {
+  const d = locationStore.selectedDevice;
+  return d ?? t("Show all");
 });
 
 // The end of the selected range when it is made of whole months. Real-time

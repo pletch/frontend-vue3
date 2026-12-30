@@ -52,6 +52,10 @@ Dates are in UTC.
 - Added a statistics panel charting altitude and speed over time for the selected device. Contributed by abernicht.
 - Dragging across the statistics graph zooms the displayed period to the selection, with a button to go back.
 - Added an accent color to Display settings, which replaces the configured `primaryColor` in that browser. Contributed by abernicht.
+- Added an option in Display settings to move the header to the bottom on phones held upright. Contributed by abernicht.
+- The device is now chosen from the same kind of menu as the users. Contributed by abernicht.
+- Mobile: menus in the header open in place and scroll, so long ones are no longer cut off on small screens.
+- Mobile: the route playback bar no longer covers the map attribution.
 - Fixed the route playback popup showing dark text on a dark background in dark mode.
 - The route playback popup no longer shows an altitude of 0 when none was recorded.
 - The route playback bar's play button and text are now easier to see in dark mode.
