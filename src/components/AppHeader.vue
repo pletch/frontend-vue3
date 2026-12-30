@@ -1,6 +1,12 @@
 <template>
   <header
-    class="flex items-center justify-between px-4 h-[50px] bg-primary text-white shadow-sm sticky top-0 z-50"
+    :class="[
+      'flex items-center justify-between px-4 h-[50px] bg-primary text-white shadow-sm z-50',
+      headerBottom && isPortraitPhone
+        ? 'fixed inset-x-0 header-bottom-fixed'
+        : 'sticky top-0',
+      showMobileNav ? 'z-[1100]' : '',
+    ]"
   >
     <div v-if="isSmallScreen" class="flex items-center px-2">
       <button
@@ -15,7 +21,7 @@
       v-if="!isSmallScreen || showMobileNav"
       :class="[
         isSmallScreen
-          ? 'absolute top-[50px] left-0 w-full flex flex-col bg-primary text-white p-4 border-b border-separator shadow-md z-40 space-y-4'
+          ? mobileNavClass
           : 'flex flex-grow items-center space-x-4 ml-4',
       ]"
     >
@@ -131,6 +137,17 @@
                   {{ option.label }}
                 </option>
               </select>
+            </label>
+          </div>
+          <div class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2">
+            <label class="flex items-center justify-between gap-3 text-sm text-gray-800">
+              <span class="whitespace-nowrap">{{ $t("Header unten") }}</span>
+              <input
+                type="checkbox"
+                :checked="headerBottom"
+                class="accent-primary cursor-pointer"
+                @change="toggleHeaderBottom"
+              />
             </label>
           </div>
         </DropdownButton>
@@ -439,7 +456,7 @@ import moment from "moment";
 
 const locationStore = useLocationStore();
 const { t } = useI18n();
-const { width } = useWindowSize();
+const { width, height } = useWindowSize();
 
 const isDark = useDark();
 const toggleDark = useToggle(isDark);
@@ -459,6 +476,18 @@ const showMobileNav = computed({
 });
 const showTimeRangePanel = ref(false);
 const showStats = ref(false);
+
+import { headerBottom, setHeaderBottom } from "@/ui";
+// Header position option for portrait phones (one-handed use).
+const isPortraitPhone = computed(
+  () => width.value < 640 && height.value > width.value,
+);
+const toggleHeaderBottom = () => setHeaderBottom(!headerBottom.value);
+const mobileNavClass = computed(() =>
+  headerBottom.value && isPortraitPhone.value
+    ? "absolute bottom-[50px] left-0 w-full max-h-[70vh] overflow-y-auto flex flex-col bg-primary text-white p-4 border-t border-separator shadow-md z-40 space-y-4"
+    : "absolute top-[50px] left-0 w-full flex flex-col bg-primary text-white p-4 border-b border-separator shadow-md z-40 space-y-4",
+);
 
 const shortcuts = computed(() => [
   {

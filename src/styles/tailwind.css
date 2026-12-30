@@ -166,3 +166,13 @@
     padding-right: 1.125rem !important;
   }
 }
+
+/* Bottom header mode: keep the map attribution visible above the header and
+   inset the header for the iPhone home bar. */
+html.header-bottom .maplibregl-ctrl-bottom-right,
+html.header-bottom .maplibregl-ctrl-bottom-left {
+  bottom: 3.5rem;
+}
+.header-bottom-fixed {
+  bottom: env(safe-area-inset-bottom, 0px);
+}

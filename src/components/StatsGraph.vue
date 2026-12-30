@@ -175,13 +175,23 @@ const maxPoints = 300;
 const amp = 0.8;
 const yBase = height * 0.9;
 
-const containerClass = [
-  "fixed bottom-28 left-1/2 -translate-x-1/2 z-[1000]",
-  "w-[calc(100%-1.5rem)] max-w-2xl",
-  "rounded-xl border px-4 py-3 shadow-xl",
-  "bg-white border-gray-200",
-  "dark:bg-gray-800 dark:border-gray-700",
-].join(" ");
+import { headerBottom } from "@/ui";
+import { useWindowSize } from "@vueuse/core";
+const { width: winWidth, height: winHeight } = useWindowSize();
+const bottomHeaderActive = computed(
+  () =>
+    headerBottom.value && winWidth.value < 640 && winHeight.value > winWidth.value,
+);
+const containerClass = computed(() =>
+  [
+    bottomHeaderActive.value ? "fixed bottom-40" : "fixed bottom-28",
+    "left-1/2 -translate-x-1/2 z-[1000]",
+    "w-[calc(100%-1.5rem)] max-w-2xl",
+    "rounded-xl border px-4 py-3 shadow-xl",
+    "bg-white border-gray-200",
+    "dark:bg-gray-800 dark:border-gray-700",
+  ].join(" ")
+);
 
 const root = ref<HTMLElement | null>(null);
 const svgEl = ref<SVGSVGElement | null>(null);
