@@ -338,8 +338,23 @@
           />
         </button>
       </div>
+      <div class="flex items-center px-2">
+        <button
+          class="touch-target p-2 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white text-white"
+          type="button"
+          :title="$t('Statistics')"
+          @click="showStats = !showStats"
+        >
+          <ActivityIcon
+            class="w-5 h-5"
+            :aria-label="$t('Statistics')"
+            role="img"
+          />
+        </button>
+      </div>
     </nav>
   </header>
+  <StatsGraph v-if="showStats" @close="showStats = false" />
 </template>
 
 <script setup lang="ts">
@@ -350,6 +365,7 @@ import { useWindowSize, useDark, useToggle } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import config from "@/config";
 import {
+  ActivityIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   CalendarIcon,
@@ -369,6 +385,7 @@ import {
 import DatePicker from "vue-datepicker-next";
 import "vue-datepicker-next/index.css";
 import DropdownButton from "@/components/DropdownButton.vue";
+import StatsGraph from "@/components/StatsGraph.vue";
 import { endingNow, shiftRange, wholeDays, wholeMonths } from "@/dateRange";
 import type { DateRange } from "@/dateRange";
 import { humanReadableDistance, getUnitSystem } from "@/util";
@@ -395,6 +412,7 @@ const showMobileNav = computed({
   set: (value) => (locationStore.isMobileNavOpen = value),
 });
 const showTimeRangePanel = ref(false);
+const showStats = ref(false);
 
 const shortcuts = computed(() => [
   {
