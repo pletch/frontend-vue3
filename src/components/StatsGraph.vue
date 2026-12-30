@@ -8,6 +8,15 @@
         {{ $t("Statistics") }}
       </span>
       <button
+        v-if="zoomed"
+        type="button"
+        class="ml-auto text-xs font-medium text-primary hover:underline dark:text-gray-100"
+        @pointerdown.stop
+        @click="emit('reset-zoom')"
+      >
+        {{ $t("Reset zoom") }}
+      </button>
+      <button
         type="button"
         class="text-gray-500 hover:text-gray-700 text-lg leading-none"
         :aria-label="$t('Close')"
@@ -24,9 +33,12 @@
       <svg
         ref="svgEl"
         :viewBox="`0 0 ${width} ${height + 24}`"
-        class="w-full mt-2"
-        @mousemove="onMove"
-        @mouseleave="onLeave"
+        class="w-full mt-2 cursor-crosshair select-none touch-none"
+        @pointerdown="onSelectStart"
+        @pointermove="onMove"
+        @pointerup="onSelectEnd"
+        @pointercancel="selection = null"
+        @pointerleave="onLeave"
       >
         <!-- Altitude as filled, terrain-like area; speed as a line through the
              averages, over a band reaching the recorded extremes. -->
@@ -39,6 +51,15 @@
           stroke-width="2.5"
           stroke-linejoin="round"
           stroke-linecap="round"
+        />
+        <rect
+          v-if="selectionBox"
+          :x="selectionBox.x"
+          y="0"
+          :width="selectionBox.width"
+          :height="height"
+          class="fill-primary dark:fill-white"
+          fill-opacity="0.2"
         />
         <line
           v-if="playbackX !== null"
@@ -122,6 +143,9 @@
         {{ hoverTime }} · {{ $t("Altitude") }}: {{ hoverAlt }} ·
         {{ $t("Speed") }}: {{ hoverSpeed }}
       </div>
+      <div v-else class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+        {{ $t("Drag across the graph to zoom in") }}
+      </div>
     </template>
   </div>
 </template>
@@ -130,11 +154,17 @@
 import { ref, computed } from "vue";
 import { useResizeObserver } from "@vueuse/core";
 import { useLocationStore } from "@/store/location";
-import { nearestIndex, summarize } from "@/stats";
+import { nearestIndex, selectedRange, summarize } from "@/stats";
 import type { StatsSeries } from "@/stats";
+import type { DateRange } from "@/dateRange";
 import { humanReadableAltitude, humanReadableSpeed } from "@/util";
 
-const emit = defineEmits(["close"]);
+defineProps<{ zoomed: boolean }>();
+const emit = defineEmits<{
+  close: [];
+  "select-range": [range: DateRange];
+  "reset-zoom": [];
+}>();
 const locationStore = useLocationStore();
 
 const width = 600;
@@ -318,17 +348,55 @@ const playbackX = computed(() => {
 // Hovering is kept as an instant rather than an index, so it stays valid when
 // the history is replaced underneath the pointer.
 const hoverTst = ref<number | null>(null);
-const onMove = (event: MouseEvent) => {
-  const svg = event.currentTarget as SVGSVGElement;
-  const rect = svg.getBoundingClientRect();
-  if (rect.width === 0) return;
+/** The instant under the pointer, kept within the graph. */
+const tstAt = (event: PointerEvent): number => {
+  const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect();
   const { start, end } = timeRange.value;
-  hoverTst.value =
-    start + ((event.clientX - rect.left) / rect.width) * (end - start);
+  const position = (event.clientX - rect.left) / (rect.width || 1);
+  return start + Math.min(1, Math.max(0, position)) * (end - start);
 };
-const onLeave = () => {
-  hoverTst.value = null;
+
+// A drag this short, in pixels, is a click or tap rather than a selection.
+const MIN_DRAG = 8;
+const selection = ref<{ clientX: number; from: number; to: number } | null>(
+  null,
+);
+
+const onSelectStart = (event: PointerEvent) => {
+  hoverTst.value = tstAt(event);
+  if (!event.isPrimary || event.button !== 0) return;
+  // Captured, so that the drag can leave the graph and still be finished.
+  (event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId);
+  const tst = tstAt(event);
+  selection.value = { clientX: event.clientX, from: tst, to: tst };
 };
+const onMove = (event: PointerEvent) => {
+  hoverTst.value = tstAt(event);
+  if (selection.value && event.isPrimary) {
+    selection.value = { ...selection.value, to: hoverTst.value };
+  }
+};
+const onSelectEnd = (event: PointerEvent) => {
+  const selected = selection.value;
+  if (!selected || !event.isPrimary) return;
+  selection.value = null;
+  if (!track.value || Math.abs(event.clientX - selected.clientX) < MIN_DRAG) {
+    return;
+  }
+  const range = selectedRange(track.value, selected.from, tstAt(event));
+  if (range) emit("select-range", range);
+};
+const onLeave = (event: PointerEvent) => {
+  // A finger always leaves when lifted; keep showing what was tapped.
+  if (event.pointerType !== "touch") hoverTst.value = null;
+};
+
+const selectionBox = computed(() => {
+  if (!selection.value) return null;
+  const a = xAt(selection.value.from);
+  const b = xAt(selection.value.to);
+  return { x: Math.min(a, b), width: Math.abs(b - a) };
+});
 
 /** The recorded point nearest to the pointer. */
 const hoverPoint = computed(() => {

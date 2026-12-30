@@ -378,7 +378,13 @@
       </div>
     </nav>
   </header>
-  <StatsGraph v-if="showStats" @close="showStats = false" />
+  <StatsGraph
+    v-if="showStats"
+    :zoomed="beforeZoom !== null"
+    @close="showStats = false"
+    @select-range="zoomToRange"
+    @reset-zoom="resetZoom"
+  />
 </template>
 
 <script setup lang="ts">
@@ -684,7 +690,12 @@ const selectedDevice = computed({
 // could no longer be told apart from any other range starting on the 1st.
 let monthRangeEnd: Date | null = null;
 
+// What was shown before zooming in on the statistics graph. Choosing any other
+// range ends the zoom.
+const beforeZoom = ref<{ range: DateRange; realTime: boolean } | null>(null);
+
 const applyDateRange = ([start, end]: DateRange) => {
+  beforeZoom.value = null;
   monthRangeEnd = wholeMonths([start, end]) > 0 ? end : null;
   if (end < new Date()) {
     locationStore.realTimeUpdatesEnabled = false;
@@ -728,6 +739,24 @@ const shiftDateRange = (direction: number) => {
   }
   const [start, end] = dateTimeRange.value;
   applyDateRange(shiftRange([start, monthRangeEnd ?? end], direction));
+};
+
+const zoomToRange = (range: DateRange) => {
+  const [start, end] = dateTimeRange.value;
+  // Zooming in further still resets to where the first zoom started.
+  const previous = beforeZoom.value ?? {
+    range: [start, monthRangeEnd ?? end] as DateRange,
+    realTime: locationStore.realTimeUpdatesEnabled,
+  };
+  applyDateRange(range);
+  beforeZoom.value = previous;
+};
+
+const resetZoom = () => {
+  if (!beforeZoom.value) return;
+  const { range, realTime } = beforeZoom.value;
+  applyDateRange(range);
+  locationStore.realTimeUpdatesEnabled = realTime;
 };
 
 // Accent color UI; the actual apply/read logic lives in "@/accent".

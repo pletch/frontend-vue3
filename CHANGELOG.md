@@ -50,6 +50,7 @@ Dates are in UTC.
 - Added "Whole day" and "End now" to the date picker, which apply to the dates being picked. Contributed by abernicht.
 - Location popups can open the position in OpenStreetMap, Google Maps, Apple Maps or the device's own map app. Contributed by abernicht.
 - Added a statistics panel charting altitude and speed over time for the selected device. Contributed by abernicht.
+- Dragging across the statistics graph zooms the displayed period to the selection, with a button to go back.
 - Added an accent color to Display settings, which replaces the configured `primaryColor` in that browser. Contributed by abernicht.
 - Fixed the route playback popup showing dark text on a dark background in dark mode.
 - The route playback popup no longer shows an altitude of 0 when none was recorded.

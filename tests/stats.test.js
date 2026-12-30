@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { nearestIndex, summarize } from "@/stats";
+import { nearestIndex, selectedRange, summarize } from "@/stats";
 import { Track } from "@/track";
 
 /**
@@ -72,4 +72,20 @@ test("nearestIndex finds the closest point and stays in range", () => {
   expect([-50, 4, 6, 14, 999].map((tst) => nearestIndex(track, tst))).toEqual([
     0, 0, 1, 1, 2,
   ]);
+});
+
+describe("selectedRange", () => {
+  const track = trackOf(10, () => ({}));
+
+  test("accepts a selection dragged in either direction", () => {
+    const expected = [new Date(15_000), new Date(43_000)];
+    expect(selectedRange(track, 15.4, 42.2)).toEqual(expected);
+    expect(selectedRange(track, 42.2, 15.4)).toEqual(expected);
+  });
+
+  test("rejects a selection without two points", () => {
+    expect(selectedRange(track, 11, 19)).toBe(null);
+    expect(selectedRange(track, 11, 29)).toBe(null);
+    expect(selectedRange(track, 85, 200)).toBe(null);
+  });
 });

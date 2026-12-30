@@ -1,3 +1,4 @@
+import type { DateRange } from "@/dateRange";
 import type { Track } from "@/track";
 
 /** One plotted value: the average of a group of points, and its extremes. */
@@ -92,4 +93,25 @@ export const nearestIndex = (track: Track, tst: number): number => {
   if (after === 0) return 0;
   const before = after - 1;
   return tst - track.tst[before] <= track.tst[after] - tst ? before : after;
+};
+
+/**
+ * Turn a selected span of a track into a date range.
+ *
+ * @param track Track the selection was made on
+ * @param from One edge of the selection, as a timestamp
+ * @param to The other edge, on either side of the first
+ * @returns The range in whole seconds, or null if it holds fewer than the two
+ *   points needed to draw anything
+ */
+export const selectedRange = (
+  track: Track,
+  from: number,
+  to: number,
+): DateRange | null => {
+  const start = Math.floor(Math.min(from, to));
+  const end = Math.ceil(Math.max(from, to));
+  const first = track.indexFor(start);
+  if (first + 1 >= track.length || track.tst[first + 1] > end) return null;
+  return [new Date(start * 1000), new Date(end * 1000)];
 };
