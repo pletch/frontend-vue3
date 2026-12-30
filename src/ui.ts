@@ -1,18 +1,25 @@
-import { ref } from "vue";
+import { computed, watchEffect } from "vue";
+import { useLocalStorage, useMediaQuery } from "@vueuse/core";
 
-// Shared UI state for the optional bottom header on portrait phones.
-export const headerBottom = ref(
-  localStorage.getItem("ot-header-bottom") === "1"
+/** Whether the header should sit at the bottom on phones held upright. */
+export const headerBottom = useLocalStorage("owntracks-header-bottom", false, {
+  writeDefaults: false,
+});
+
+/** The only layout in which the header can move. */
+export const isPortraitPhone = useMediaQuery(
+  "(max-width: 639px) and (orientation: portrait)",
 );
 
-function applyHeaderBottomClass(value: boolean) {
-  document.documentElement.classList.toggle("header-bottom", value);
-}
+/** Whether the header is at the bottom right now. */
+export const headerAtBottom = computed(
+  () => headerBottom.value && isPortraitPhone.value,
+);
 
-export function setHeaderBottom(value: boolean) {
-  headerBottom.value = value;
-  localStorage.setItem("ot-header-bottom", value ? "1" : "0");
-  applyHeaderBottomClass(value);
-}
-
-applyHeaderBottomClass(headerBottom.value);
+// The stylesheet derives every bottom offset from this class.
+watchEffect(() => {
+  document.documentElement.classList.toggle(
+    "header-at-bottom",
+    headerAtBottom.value,
+  );
+});

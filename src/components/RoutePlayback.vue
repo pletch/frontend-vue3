@@ -51,25 +51,14 @@ const locationStore = useLocationStore();
 
 // Sits above the map attribution and clear of the home indicator on phones,
 // and spans the width on small screens rather than using a fixed slider width.
-import { headerBottom } from "@/ui";
-import { useWindowSize } from "@vueuse/core";
-const { width, height } = useWindowSize();
-const bottomHeaderActive = computed(
-  () => headerBottom.value && width.value < 640 && height.value > width.value,
-);
-const containerClass = computed(() =>
-  [
-    bottomHeaderActive.value
-      ? "fixed bottom-[4.5rem]"
-      : "fixed safe-inset-bottom",
-    "left-1/2 -translate-x-1/2 z-[1000]",
-    "w-[calc(100%-1.5rem)] max-w-md sm:w-auto",
-    "flex items-center gap-3 sm:gap-4",
-    "rounded-full border px-4 sm:px-6 py-3 shadow-xl",
-    "bg-white border-gray-200",
-    "dark:bg-gray-800 dark:border-gray-700",
-  ].join(" ")
-);
+const containerClass = [
+  "fixed safe-inset-bottom left-1/2 -translate-x-1/2 z-[1000]",
+  "w-[calc(100%-1.5rem)] max-w-md sm:w-auto",
+  "flex items-center gap-3 sm:gap-4",
+  "rounded-full border px-4 sm:px-6 py-3 shadow-xl",
+  "bg-white border-gray-200",
+  "dark:bg-gray-800 dark:border-gray-700",
+].join(" ");
 const isPlaying = ref(false);
 const currentIndex = ref(0);
 let interval: ReturnType<typeof setInterval> | null = null;

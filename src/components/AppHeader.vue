@@ -1,11 +1,10 @@
 <template>
   <header
     :class="[
-      'flex items-center justify-between px-4 h-[50px] bg-primary text-white shadow-sm z-50',
-      headerBottom && isPortraitPhone
-        ? 'fixed inset-x-0 header-bottom-fixed'
-        : 'sticky top-0',
-      showMobileNav ? 'z-[1100]' : '',
+      'flex items-center justify-between px-4 bg-primary text-white shadow-sm sticky',
+      headerAtBottom ? 'header-bottom order-last' : 'h-[50px] top-0',
+      // An open menu covers the playback bar and the statistics graph.
+      isSmallScreen && showMobileNav ? 'z-[1100]' : 'z-50',
     ]"
   >
     <div v-if="isSmallScreen" class="flex items-center px-2">
@@ -43,11 +42,12 @@
           {{ $t("Fit view") }}
         </button>
       </div>
-      <div class="flex items-center space-x-2 px-2">
+      <div :class="menuRowClass">
         <LayersIcon class="w-5 h-5" aria-hidden="true" role="img" />
         <DropdownButton
           :label="$t('Display settings')"
           :title="$t('Show/hide layers')"
+          :in-place="isSmallScreen"
         >
           <label
             v-for="option in layerSettingsOptions"
@@ -139,14 +139,18 @@
               </select>
             </label>
           </div>
-          <div class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2">
-            <label class="flex items-center justify-between gap-3 text-sm text-gray-800">
-              <span class="whitespace-nowrap">{{ $t("Header unten") }}</span>
+          <div
+            v-if="isPortraitPhone"
+            class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2"
+          >
+            <label
+              class="flex items-center justify-between gap-3 text-sm text-gray-800"
+            >
+              <span class="whitespace-nowrap">{{ $t("Header at bottom") }}</span>
               <input
+                v-model="headerBottom"
                 type="checkbox"
-                :checked="headerBottom"
                 class="accent-primary cursor-pointer"
-                @change="toggleHeaderBottom"
               />
             </label>
           </div>
@@ -259,9 +263,13 @@
           <PlayIcon v-else class="w-4 h-4" aria-hidden="true" role="img" />
         </button>
       </div>
-      <div class="flex items-center space-x-2 px-2">
+      <div :class="menuRowClass">
         <UserIcon class="w-5 h-5" aria-hidden="true" role="img" />
-        <DropdownButton :label="userSelectionLabel" :title="$t('Select users')">
+        <DropdownButton
+          :label="userSelectionLabel"
+          :title="$t('Select users')"
+          :in-place="isSmallScreen"
+        >
           <label :class="[userOptionClass, 'border-b border-separator']">
             <input
               type="checkbox"
@@ -298,12 +306,13 @@
       </div>
       <div
         v-if="locationStore.selectedUser"
-        class="flex items-center space-x-2 px-2"
+        :class="menuRowClass"
       >
         <SmartphoneIcon class="w-5 h-5" aria-hidden="true" role="img" />
         <DropdownButton
           :label="deviceSelectionLabel"
           :title="$t('Select device')"
+          :in-place="isSmallScreen"
         >
           <label :class="[userOptionClass, 'border-b border-separator']">
             <input
@@ -449,6 +458,7 @@ import "vue-datepicker-next/index.css";
 import DropdownButton from "@/components/DropdownButton.vue";
 import StatsGraph from "@/components/StatsGraph.vue";
 import { ACCENT_OPTIONS, applyAccent, getStoredAccent } from "@/accent";
+import { headerAtBottom, headerBottom, isPortraitPhone } from "@/ui";
 import { endingNow, shiftRange, wholeDays, wholeMonths } from "@/dateRange";
 import type { DateRange } from "@/dateRange";
 import { humanReadableDistance, getUnitSystem } from "@/util";
@@ -456,7 +466,7 @@ import moment from "moment";
 
 const locationStore = useLocationStore();
 const { t } = useI18n();
-const { width, height } = useWindowSize();
+const { width } = useWindowSize();
 
 const isDark = useDark();
 const toggleDark = useToggle(isDark);
@@ -476,18 +486,6 @@ const showMobileNav = computed({
 });
 const showTimeRangePanel = ref(false);
 const showStats = ref(false);
-
-import { headerBottom, setHeaderBottom } from "@/ui";
-// Header position option for portrait phones (one-handed use).
-const isPortraitPhone = computed(
-  () => width.value < 640 && height.value > width.value,
-);
-const toggleHeaderBottom = () => setHeaderBottom(!headerBottom.value);
-const mobileNavClass = computed(() =>
-  headerBottom.value && isPortraitPhone.value
-    ? "absolute bottom-[50px] left-0 w-full max-h-[70vh] overflow-y-auto flex flex-col bg-primary text-white p-4 border-t border-separator shadow-md z-40 space-y-4"
-    : "absolute top-[50px] left-0 w-full flex flex-col bg-primary text-white p-4 border-b border-separator shadow-md z-40 space-y-4",
-);
 
 const shortcuts = computed(() => [
   {
@@ -639,6 +637,24 @@ const shortcuts = computed(() => [
 ]);
 
 const isSmallScreen = computed(() => width.value < 1300);
+
+// Opens towards the map from whichever edge the header is on, and scrolls once
+// it fills the screen.
+const mobileNavClass = computed(() => [
+  "absolute left-0 w-full mobile-nav overflow-y-auto overscroll-contain",
+  "flex flex-col bg-primary text-white p-4 space-y-4 shadow-md z-40",
+  headerAtBottom.value
+    ? "bottom-full border-t border-separator"
+    : "top-[50px] border-b border-separator",
+]);
+
+// A menu opened in place makes its row taller, so the icon lines up with the
+// button's text instead of the middle of the row.
+const menuRowClass = computed(() =>
+  isSmallScreen.value
+    ? "flex items-baseline space-x-2 px-2 [&>svg]:shrink-0 [&>svg]:translate-y-1"
+    : "flex items-center space-x-2 px-2"
+);
 
 // Accuracy thresholds worth offering, strictest first, so the slider reads
 // left to right as "keep less" to "keep everything". Metres, because that is

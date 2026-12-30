@@ -59,7 +59,7 @@ const legendClass = computed(() =>
   [
     "absolute left-2 z-10 safe-bottom",
     "max-h-[40vh] overflow-y-auto overscroll-contain",
-    hasPlayback.value ? "bottom-24 sm:bottom-8" : "bottom-8",
+    hasPlayback.value ? "bottom-32 sm:bottom-8" : "bottom-8",
     "flex flex-col gap-1 rounded-md border px-2.5 py-2 text-xs shadow-md",
     "bg-white/90 border-gray-200 text-gray-800 backdrop-blur-sm",
     "dark:bg-gray-900/90 dark:border-gray-700 dark:text-gray-100",
