@@ -21,6 +21,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useLocationStore } from "@/store/location";
 import config from "@/config";
+import { applyAccent, getStoredAccent } from "@/accent";
 import { log } from "@/logging";
 import AppHeader from "@/components/AppHeader.vue";
 import RoutePlayback from "@/components/RoutePlayback.vue";
@@ -95,10 +96,7 @@ watch(
 );
 
 onMounted(() => {
-  document.documentElement.style.setProperty(
-    "--color-primary",
-    config.primaryColor
-  );
+  applyAccent(getStoredAccent(), config.primaryColor);
   document.documentElement.style.setProperty("--color-separator", "#eee");
   locationStore.loadData();
   // Initially update URL query params from state

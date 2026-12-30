@@ -109,6 +109,30 @@
               {{ $t("filters.accuracyHint") }}
             </p>
           </div>
+          <div class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2">
+            <label
+              :for="accentSelectId"
+              class="flex items-center justify-between gap-3 text-sm text-gray-800"
+            >
+              <span class="whitespace-nowrap">{{ $t("Accent color") }}</span>
+              <select
+                :id="accentSelectId"
+                :value="accentColor"
+                class="rounded border border-gray-300 bg-white px-1 py-0.5 text-sm cursor-pointer"
+                @change="
+                  onAccentChange(($event.target as HTMLSelectElement).value)
+                "
+              >
+                <option
+                  v-for="option in accentOptions"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+            </label>
+          </div>
         </DropdownButton>
       </div>
       <div
@@ -386,6 +410,7 @@ import DatePicker from "vue-datepicker-next";
 import "vue-datepicker-next/index.css";
 import DropdownButton from "@/components/DropdownButton.vue";
 import StatsGraph from "@/components/StatsGraph.vue";
+import { ACCENT_OPTIONS, applyAccent, getStoredAccent } from "@/accent";
 import { endingNow, shiftRange, wholeDays, wholeMonths } from "@/dateRange";
 import type { DateRange } from "@/dateRange";
 import { humanReadableDistance, getUnitSystem } from "@/util";
@@ -703,6 +728,17 @@ const shiftDateRange = (direction: number) => {
   }
   const [start, end] = dateTimeRange.value;
   applyDateRange(shiftRange([start, monthRangeEnd ?? end], direction));
+};
+
+// Accent color UI; the actual apply/read logic lives in "@/accent".
+const accentSelectId = "accent-color";
+const accentColor = ref(getStoredAccent());
+const accentOptions = computed(() =>
+  ACCENT_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))
+);
+const onAccentChange = (value: string) => {
+  accentColor.value = value;
+  applyAccent(value, config.primaryColor);
 };
 
 const fitView = () => {
