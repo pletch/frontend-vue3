@@ -300,7 +300,7 @@
         </select>
       </div>
     </nav>
-    <nav class="flex items-center space-x-4 px-2">
+    <nav class="flex items-center space-x-2 px-1 sm:space-x-4 sm:px-2">
       <div
         v-if="config.showDistanceTravelled && locationStore.distanceTravelled"
         class="text-right text-xs leading-tight"
@@ -332,7 +332,7 @@
           }}
         </span>
       </div>
-      <div class="flex items-center px-1">
+      <div class="flex items-center sm:px-1">
         <button
           class="touch-target p-2 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white text-white"
           type="button"
@@ -348,7 +348,7 @@
           <SunIcon v-else class="w-5 h-5" aria-hidden="true" role="img" />
         </button>
       </div>
-      <div class="flex items-center px-2">
+      <div class="flex items-center sm:px-2">
         <button
           class="touch-target p-2 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white text-white"
           type="button"
@@ -362,7 +362,7 @@
           />
         </button>
       </div>
-      <div class="flex items-center px-2">
+      <div class="flex items-center sm:px-2">
         <button
           class="touch-target p-2 hover:bg-white/20 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white text-white"
           type="button"

@@ -83,6 +83,11 @@
   "Close": "Schließen",
   "Altitude": "Höhe",
   "Select user and device for statistics": "Benutzer und Gerät für Statistik auswählen",
+  "Accent color": "Akzentfarbe",
+  "Default": "Standard",
   "Red": "Rot",
-  "Lila": "Lila"
+  "Amber": "Bernstein",
+  "Purple": "Lila",
+  "Green": "Grün",
+  "Gray": "Grau"
 }

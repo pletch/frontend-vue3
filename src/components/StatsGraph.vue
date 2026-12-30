@@ -17,7 +17,7 @@
         ×
       </button>
     </div>
-    <div v-if="points.length === 0" class="text-xs text-gray-500 mt-2">
+    <div v-if="!track" class="text-xs text-gray-500 mt-2">
       {{ $t("Select user and device for statistics") }}
     </div>
     <template v-else>
@@ -28,8 +28,10 @@
         @mousemove="onMove"
         @mouseleave="onLeave"
       >
-        <!-- Altitude as filled, terrain-like area; speed as smoothed line. -->
+        <!-- Altitude as filled, terrain-like area; speed as a line through the
+             averages, over a band reaching the recorded extremes. -->
         <path :d="altAreaPath" fill="#93c5fd" fill-opacity="0.4" />
+        <path :d="speedBandPath" fill="#eab308" fill-opacity="0.3" />
         <path
           :d="speedPath"
           fill="none"
@@ -39,7 +41,7 @@
           stroke-linecap="round"
         />
         <line
-          v-if="playbackIndex !== null"
+          v-if="playbackX !== null"
           :x1="playbackX"
           :x2="playbackX"
           y1="0"
@@ -48,7 +50,7 @@
           stroke-width="2"
         />
         <line
-          v-if="hoverIndex !== null"
+          v-if="hoverX !== null"
           :x1="hoverX"
           :x2="hoverX"
           y1="0"
@@ -78,7 +80,12 @@
         >
           {{ tick.label }}
         </text>
-        <text :x="4" :y="height + 16" class="fill-gray-500 dark:fill-white" :font-size="axisFontSize">
+        <text
+          :x="4"
+          :y="height + 16"
+          class="fill-gray-500 dark:fill-white"
+          :font-size="axisFontSize"
+        >
           {{ startTimeLabel }}
         </text>
         <text
@@ -109,7 +116,7 @@
         </span>
       </div>
       <div
-        v-if="hoverIndex !== null"
+        v-if="hoverPoint"
         class="text-xs text-gray-600 dark:text-gray-300 mt-1"
       >
         {{ hoverTime }} · {{ $t("Altitude") }}: {{ hoverAlt }} ·
@@ -120,8 +127,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed } from "vue";
+import { useResizeObserver } from "@vueuse/core";
 import { useLocationStore } from "@/store/location";
+import { nearestIndex, summarize } from "@/stats";
+import type { StatsSeries } from "@/stats";
 import { humanReadableAltitude, humanReadableSpeed } from "@/util";
 
 const emit = defineEmits(["close"]);
@@ -129,7 +139,7 @@ const locationStore = useLocationStore();
 
 const width = 600;
 const height = 160;
-const maxPoints = 600;
+const maxPoints = 300;
 // Vertical amplitude: 80% of the graph height, slightly raised, so the curves
 // look less "spiky" and leave room for the axis labels.
 const amp = 0.8;
@@ -146,22 +156,17 @@ const containerClass = [
 const root = ref<HTMLElement | null>(null);
 const svgEl = ref<SVGSVGElement | null>(null);
 const svgDisplayWidth = ref(width);
-let resizeObserver: ResizeObserver | null = null;
-onMounted(() => {
-  if (!svgEl.value) return;
-  svgDisplayWidth.value = svgEl.value.getBoundingClientRect().width;
-  resizeObserver = new ResizeObserver(() => {
-    if (svgEl.value) {
-      svgDisplayWidth.value = svgEl.value.getBoundingClientRect().width;
-    }
-  });
-  resizeObserver.observe(svgEl.value);
+// The graph only exists once a device is selected, which can be after the
+// panel was opened, so follow the element rather than reading it on mount.
+useResizeObserver(svgEl, () => {
+  if (svgEl.value) {
+    svgDisplayWidth.value = svgEl.value.getBoundingClientRect().width;
+  }
 });
-onUnmounted(() => resizeObserver?.disconnect());
 // Keep axis text readable on small screens: express the font size in viewBox
 // units so it stays ~11px on screen regardless of SVG scaling.
 const axisFontSize = computed(() =>
-  Math.max(10, Math.min(26, (11 * width) / (svgDisplayWidth.value || width)))
+  Math.max(10, Math.min(26, (11 * width) / (svgDisplayWidth.value || width))),
 );
 const dragStyle = ref<Record<string, string>>({});
 let dragStart: {
@@ -205,140 +210,85 @@ const onDragEnd = () => {
   window.removeEventListener("pointerup", onDragEnd);
 };
 
+// Wrapped, because the track is mutated in place: a new object is what tells
+// the computeds below that its contents changed.
 const history = computed(() => locationStore.selectedDeviceHistory);
+const track = computed(() =>
+  history.value.length > 0 ? history.value.track : null,
+);
 
-// Downsample long histories, then smooth with an adaptive moving average whose
-// window grows with the number of points (no fixed window that can exceed the
-// available data). Only `track.length` entries are populated.
-const series = computed(() => {
-  const track = history.value.track;
-  if (!track) return null;
-  const n = track.length;
-  if (n === 0) return null;
-  const step = n > maxPoints ? Math.ceil(n / maxPoints) : 1;
-  const raw: { tst: number; alt: number; vel: number }[] = [];
-  for (let i = 0; i < n; i += step) {
-    raw.push({ tst: track.tst[i], alt: track.alt[i], vel: track.vel[i] });
-  }
-  const m = raw.length;
-  const w = m >= 24 ? Math.min(7, Math.max(3, Math.floor(m / 12))) : 1;
-  const smooth = (arr: number[]): number[] => {
-    if (w <= 1) return arr;
-    const out = new Array<number>(m).fill(NaN);
-    for (let i = 0; i < m; i++) {
-      let sum = 0;
-      let cnt = 0;
-      for (let j = Math.max(0, i - w + 1); j <= i; j++) {
-        if (!Number.isNaN(arr[j])) {
-          sum += arr[j];
-          cnt++;
-        }
-      }
-      if (cnt) out[i] = sum / cnt;
-    }
-    return out;
-  };
-  const alts = smooth(raw.map((r) => r.alt));
-  const vels = smooth(raw.map((r) => r.vel));
-  let minT = Infinity;
-  let maxT = -Infinity;
-  let minA = Infinity;
-  let maxA = -Infinity;
-  let minV = Infinity;
-  let maxV = -Infinity;
-  for (let i = 0; i < m; i++) {
-    const tst = raw[i].tst;
-    if (tst < minT) minT = tst;
-    if (tst > maxT) maxT = tst;
-    const alt = alts[i];
-    const vel = vels[i];
-    if (!Number.isNaN(alt)) {
-      if (alt < minA) minA = alt;
-      if (alt > maxA) maxA = alt;
-    }
-    if (!Number.isNaN(vel)) {
-      if (vel < minV) minV = vel;
-      if (vel > maxV) maxV = vel;
-    }
-  }
-  return {
-    tst: raw.map((r) => r.tst),
-    alts,
-    vels,
-    minT,
-    maxT,
-    minA: minA === Infinity ? 0 : minA,
-    maxA: maxA === -Infinity ? 1 : maxA,
-    minV: minV === Infinity ? 0 : minV,
-    maxV: maxV === -Infinity ? 1 : maxV,
-  };
+const altitude = computed(() => {
+  const { track, length } = history.value;
+  return track && length ? summarize(track, "alt", maxPoints) : null;
+});
+const speed = computed(() => {
+  const { track, length } = history.value;
+  return track && length ? summarize(track, "vel", maxPoints) : null;
 });
 
-const points = computed(() => {
-  const s = series.value;
-  if (!s) return [];
-  const spanT = s.maxT - s.minT || 1;
-  const spanA = s.maxA - s.minA || 1;
-  const spanV = s.maxV - s.minV || 1;
-  return s.tst.map((tst, i) => {
-    const alt = s.alts[i];
-    const vel = s.vels[i];
-    return {
-      tst,
-      alt,
-      vel,
-      x: ((tst - s.minT) / spanT) * width,
-      yAlt: Number.isNaN(alt)
-        ? null
-        : yBase - ((alt - s.minA) / spanA) * height * amp,
-      ySpeed: Number.isNaN(vel)
-        ? null
-        : yBase - ((vel - s.minV) / spanV) * height * amp,
-    };
-  });
+const timeRange = computed(() => {
+  const { track, length } = history.value;
+  return track && length
+    ? { start: track.tst[0], end: track.tst[length - 1] }
+    : { start: 0, end: 0 };
 });
+
+const xAt = (tst: number) => {
+  const { start, end } = timeRange.value;
+  return ((tst - start) / (end - start || 1)) * width;
+};
+const yAt = (value: number, { min, max }: StatsSeries) =>
+  yBase - ((value - min) / (max - min || 1)) * height * amp;
 
 const altAreaPath = computed(() => {
-  const pts = points.value.filter((p) => p.yAlt !== null);
-  if (!pts.length) return "";
-  let d = `M ${pts[0].x} ${height}`;
-  for (const p of pts) d += ` L ${p.x} ${p.yAlt}`;
-  d += ` L ${pts[pts.length - 1].x} ${height} Z`;
-  return d;
+  const series = altitude.value;
+  if (!series) return "";
+  const { points } = series;
+  const line = points.map((p) => `L ${xAt(p.tst)} ${yAt(p.mean, series)}`);
+  const last = points[points.length - 1];
+  return [
+    `M ${xAt(points[0].tst)} ${height}`,
+    ...line,
+    `L ${xAt(last.tst)} ${height} Z`,
+  ].join(" ");
 });
 
 const speedPath = computed(() => {
-  const pts = points.value.filter((p) => p.ySpeed !== null);
-  if (!pts.length) return "";
-  return pts
-    .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.ySpeed}`)
+  const series = speed.value;
+  if (!series) return "";
+  return series.points
+    .map((p, i) => `${i ? "L" : "M"} ${xAt(p.tst)} ${yAt(p.mean, series)}`)
     .join(" ");
 });
 
-// Axis tick values (min / mid / max) at the scaled y positions.
-const altTicks = computed(() => {
-  const s = series.value;
-  if (!s) return [];
-  const spanA = s.maxA - s.minA || 1;
-  const vals = [s.minA, (s.minA + s.maxA) / 2, s.maxA];
-  return vals.map((v) => ({
-    v,
-    y: yBase - ((v - s.minA) / spanA) * height * amp,
-    label: humanReadableAltitude(v, locationStore.units),
-  }));
+const speedBandPath = computed(() => {
+  const series = speed.value;
+  if (!series) return "";
+  const { points } = series;
+  const top = points.map((p) => `${xAt(p.tst)} ${yAt(p.max, series)}`);
+  const bottom = points.map((p) => `${xAt(p.tst)} ${yAt(p.min, series)}`);
+  return `M ${[...top, ...bottom.reverse()].join(" L ")} Z`;
 });
 
-const speedTicks = computed(() => {
-  const s = series.value;
-  if (!s) return [];
-  const spanV = s.maxV - s.minV || 1;
-  const vals = [s.minV, (s.minV + s.maxV) / 2, s.maxV];
-  return vals.map((v) => ({
-    v,
-    y: yBase - ((v - s.minV) / spanV) * height * amp,
-    label: humanReadableSpeed(v, locationStore.units),
-  }));
-});
+// Axis values at the scaled y positions: min, mid and max, or just the one
+// when the value never changes. None at all without any recorded values.
+const ticks = (
+  series: StatsSeries | null,
+  format: (value: number) => string,
+) => {
+  if (!series) return [];
+  const { min, max } = series;
+  const values = min === max ? [min] : [min, (min + max) / 2, max];
+  return values.map((v) => ({ v, y: yAt(v, series), label: format(v) }));
+};
+
+const formatAltitude = (value: number | undefined) =>
+  value === undefined ? "–" : humanReadableAltitude(value, locationStore.units);
+const formatSpeed = (value: number | undefined) =>
+  value === undefined ? "–" : humanReadableSpeed(value, locationStore.units);
+
+const altTicks = computed(() => ticks(altitude.value, formatAltitude));
+const speedTicks = computed(() => ticks(speed.value, formatSpeed));
 
 const formatShort = (tst: number) =>
   new Date(tst * 1000).toLocaleString([], {
@@ -348,80 +298,53 @@ const formatShort = (tst: number) =>
     minute: "2-digit",
   });
 
-const startTimeLabel = computed(() =>
-  series.value ? formatShort(series.value.minT) : ""
-);
-const endTimeLabel = computed(() =>
-  series.value ? formatShort(series.value.maxT) : ""
-);
+const startTimeLabel = computed(() => formatShort(timeRange.value.start));
+const endTimeLabel = computed(() => formatShort(timeRange.value.end));
 const midTimeLabel = computed(() =>
-  series.value ? formatShort((series.value.minT + series.value.maxT) / 2) : ""
+  formatShort((timeRange.value.start + timeRange.value.end) / 2),
 );
 
-const avgAltLabel = computed(() => {
-  const s = series.value;
-  if (!s) return "–";
-  const vals = s.alts.filter((v) => !Number.isNaN(v));
-  if (!vals.length) return "–";
-  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-  return humanReadableAltitude(avg, locationStore.units);
-});
-const avgSpeedLabel = computed(() => {
-  const s = series.value;
-  if (!s) return "–";
-  const vals = s.vels.filter((v) => !Number.isNaN(v));
-  if (!vals.length) return "–";
-  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-  return humanReadableSpeed(avg, locationStore.units);
+const avgAltLabel = computed(() => formatAltitude(altitude.value?.mean));
+const avgSpeedLabel = computed(() => formatSpeed(speed.value?.mean));
+
+const playbackX = computed(() => {
+  const point = locationStore.playbackPoint;
+  const { start, end } = timeRange.value;
+  return point && point.tst >= start && point.tst <= end
+    ? xAt(point.tst)
+    : null;
 });
 
-const playbackIndex = computed(() => {
-  const pp = locationStore.playbackPoint;
-  if (!pp) return null;
-  const idx = points.value.findIndex((p) => p.tst === pp.tst);
-  return idx >= 0 ? idx : null;
-});
-const playbackX = computed(() =>
-  playbackIndex.value === null ? 0 : points.value[playbackIndex.value].x
-);
-
-const hoverIndex = ref<number | null>(null);
+// Hovering is kept as an instant rather than an index, so it stays valid when
+// the history is replaced underneath the pointer.
+const hoverTst = ref<number | null>(null);
 const onMove = (event: MouseEvent) => {
   const svg = event.currentTarget as SVGSVGElement;
   const rect = svg.getBoundingClientRect();
   if (rect.width === 0) return;
-  const relX = ((event.clientX - rect.left) / rect.width) * width;
-  let best = 0;
-  let bestDist = Infinity;
-  points.value.forEach((p, i) => {
-    const d = Math.abs(p.x - relX);
-    if (d < bestDist) {
-      bestDist = d;
-      best = i;
-    }
-  });
-  hoverIndex.value = best;
+  const { start, end } = timeRange.value;
+  hoverTst.value =
+    start + ((event.clientX - rect.left) / rect.width) * (end - start);
 };
 const onLeave = () => {
-  hoverIndex.value = null;
+  hoverTst.value = null;
 };
+
+/** The recorded point nearest to the pointer. */
+const hoverPoint = computed(() => {
+  const { track, length } = history.value;
+  return track && length && hoverTst.value !== null
+    ? track.at(nearestIndex(track, hoverTst.value))
+    : null;
+});
 const hoverX = computed(() =>
-  hoverIndex.value === null ? 0 : points.value[hoverIndex.value].x
+  hoverPoint.value ? xAt(hoverPoint.value.tst) : null,
 );
-const hoverTime = computed(() => {
-  if (hoverIndex.value === null) return "";
-  return new Date(points.value[hoverIndex.value].tst * 1000).toLocaleString();
-});
-const hoverAlt = computed(() => {
-  if (hoverIndex.value === null) return "";
-  const p = points.value[hoverIndex.value];
-  if (Number.isNaN(p.alt)) return "–";
-  return humanReadableAltitude(p.alt, locationStore.units);
-});
-const hoverSpeed = computed(() => {
-  if (hoverIndex.value === null) return "";
-  const p = points.value[hoverIndex.value];
-  if (Number.isNaN(p.vel)) return "–";
-  return humanReadableSpeed(p.vel, locationStore.units);
-});
+const hoverTime = computed(() =>
+  hoverPoint.value
+    ? new Date(hoverPoint.value.tst * 1000).toLocaleString()
+    : "",
+);
+const hoverAlt = computed(() => formatAltitude(hoverPoint.value?.alt));
+const hoverSpeed = computed(() => formatSpeed(hoverPoint.value?.vel));
 </script>

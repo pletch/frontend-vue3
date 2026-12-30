@@ -98,6 +98,11 @@
   "Close": "Close",
   "Altitude": "Altitude",
   "Select user and device for statistics": "Select user and device for statistics",
+  "Accent color": "Accent color",
+  "Default": "Default",
   "Red": "Red",
-  "Lila": "Purple"
+  "Amber": "Amber",
+  "Purple": "Purple",
+  "Green": "Green",
+  "Gray": "Gray"
 }
