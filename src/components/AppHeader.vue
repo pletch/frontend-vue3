@@ -284,20 +284,35 @@
         class="flex items-center space-x-2 px-2"
       >
         <SmartphoneIcon class="w-5 h-5" aria-hidden="true" role="img" />
-        <select
-          v-model="selectedDevice"
-          class="form-select"
+        <DropdownButton
+          :label="deviceSelectionLabel"
           :title="$t('Select device')"
         >
-          <option :value="null">{{ $t("Show all") }}</option>
-          <option
+          <label :class="[userOptionClass, 'border-b border-separator']">
+            <input
+              type="radio"
+              name="device-select"
+              class="mr-3 cursor-pointer accent-primary"
+              :checked="selectedDevice === null"
+              @change="selectedDevice = null"
+            />
+            {{ $t("Show all") }}
+          </label>
+          <label
             v-for="device in locationStore.devices[locationStore.selectedUser]"
             :key="`${locationStore.selectedUser}-${device}`"
-            :value="device"
+            :class="userOptionClass"
           >
+            <input
+              type="radio"
+              name="device-select"
+              class="mr-3 cursor-pointer accent-primary"
+              :checked="selectedDevice === device"
+              @change="selectedDevice = device"
+            />
             {{ device }}
-          </option>
-        </select>
+          </label>
+        </DropdownButton>
       </div>
     </nav>
     <nav class="flex items-center space-x-2 px-1 sm:space-x-4 sm:px-2">
@@ -683,6 +698,11 @@ const selectedUser = computed({
 const selectedDevice = computed({
   get: () => locationStore.selectedDevice,
   set: (val) => locationStore.setSelectedDevice(val),
+});
+
+const deviceSelectionLabel = computed(() => {
+  const d = locationStore.selectedDevice;
+  return d ?? t("Show all");
 });
 
 // The end of the selected range when it is made of whole months. Real-time
