@@ -174,3 +174,39 @@ describe("tracksFromHistory", () => {
     expect(tracksFromHistory(null)).toEqual({});
   });
 });
+
+describe("photos of points of interest", () => {
+  const photo = { poi: "Lunch", image: "/9j/4A==", imagename: "IMG_1" };
+  /**
+   * @param {number} tst Timestamp
+   * @param {Partial<OTLocation>} [extra] Additional properties
+   * @returns {OTLocation} Location
+   */
+  const at = (tst, extra = {}) => ({
+    _type: "location",
+    tst,
+    lat: 1,
+    lon: 2,
+    ...extra,
+  });
+
+  test("are read back with their location", () => {
+    const track = Track.from("alice", "phone", [at(1), at(2, photo)]);
+    expect(track.at(1)).toMatchObject(photo);
+    expect(track.at(0)).not.toHaveProperty("image");
+  });
+
+  test("move along when a location is inserted before them", () => {
+    const track = Track.from("alice", "phone", [at(1), at(3, photo)]);
+    track.insert(1, at(2));
+    expect(track.at(1)).not.toHaveProperty("image");
+    expect(track.at(2)).toMatchObject(photo);
+  });
+
+  test("go away when their location is replaced", () => {
+    const track = Track.from("alice", "phone", [at(1, photo)]);
+    track.set(0, at(1));
+    expect(track.at(0)).not.toHaveProperty("poi");
+    expect(track.at(0)).not.toHaveProperty("image");
+  });
+});

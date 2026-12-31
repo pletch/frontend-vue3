@@ -7,6 +7,8 @@
  * which would drag Pinia into a module that is otherwise pure.
  */
 
+import type { Track } from "@/track";
+
 /** A GeoJSON position: longitude first, then latitude. */
 export type Coordinate = [number, number];
 
@@ -36,6 +38,9 @@ export interface PoiMarker {
   user: User;
   poi: string;
   coordinate: Coordinate;
+  /** Where the recorded location is found. */
+  track: Track;
+  index: number;
 }
 
 /**
