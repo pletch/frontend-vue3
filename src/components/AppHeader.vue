@@ -117,6 +117,30 @@
           </div>
           <div class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2">
             <label
+              :for="speedInputId"
+              class="flex items-baseline justify-between gap-3 text-sm text-gray-800"
+            >
+              <span class="whitespace-nowrap">{{ $t("filters.speed") }}</span>
+              <span class="tabular-nums text-gray-500 whitespace-nowrap">
+                {{ speedLabel }}
+              </span>
+            </label>
+            <input
+              :id="speedInputId"
+              v-model.number="speedIndex"
+              type="range"
+              min="0"
+              :max="SPEED_STOPS.length - 1"
+              step="1"
+              class="w-full mt-1 accent-primary cursor-pointer"
+              :title="$t('filters.speedHint')"
+            />
+            <p class="mt-1 text-xs text-gray-500 leading-snug">
+              {{ $t("filters.speedHint") }}
+            </p>
+          </div>
+          <div class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2">
+            <label
               :for="accentSelectId"
               class="flex items-center justify-between gap-3 text-sm text-gray-800"
             >
@@ -486,7 +510,11 @@ import { ACCENT_OPTIONS, applyAccent, getStoredAccent } from "@/accent";
 import { headerAtBottom, headerBottom, isPortraitPhone } from "@/ui";
 import { endingNow, shiftRange, wholeDays, wholeMonths } from "@/dateRange";
 import type { DateRange } from "@/dateRange";
-import { humanReadableDistance, getUnitSystem } from "@/util";
+import {
+  getUnitSystem,
+  humanReadableDistance,
+  humanReadableSpeed,
+} from "@/util";
 import moment from "moment";
 
 const locationStore = useLocationStore();
@@ -717,31 +745,61 @@ const unitsOptions = computed(() => [
 const accuracyInputId = "accuracy-filter";
 
 /**
- * The slider position for the active threshold.
+ * The slider position for a threshold.
  *
  * A configured value that is not one of the stops snaps to the nearest stop
  * that keeps at least as much data, so the handle always has somewhere to
  * sit. The label reads the real value rather than the stop, so the two never
  * disagree about what is actually being filtered.
+ *
+ * @param stops Thresholds on offer, ending with null for no filter
+ * @param get Reads the active threshold
+ * @param set Applies a new one
  */
-const accuracyIndex = computed({
-  get(): number {
-    const current = locationStore.minAccuracy;
-    if (current === null) return ACCURACY_STOPS.length - 1;
-    const index = ACCURACY_STOPS.findIndex(
-      (stop) => stop !== null && stop >= current
-    );
-    return index === -1 ? ACCURACY_STOPS.length - 1 : index;
-  },
-  set(index: number) {
-    locationStore.setMinAccuracy(ACCURACY_STOPS[index] ?? null);
-  },
-});
+const useStops = (
+  stops: (number | null)[],
+  get: () => number | null,
+  set: (value: number | null) => void
+) =>
+  computed({
+    get(): number {
+      const current = get();
+      if (current === null) return stops.length - 1;
+      const index = stops.findIndex((stop) => stop !== null && stop >= current);
+      return index === -1 ? stops.length - 1 : index;
+    },
+    set(index: number) {
+      set(stops[index] ?? null);
+    },
+  });
+
+const accuracyIndex = useStops(
+  ACCURACY_STOPS,
+  () => locationStore.minAccuracy,
+  locationStore.setMinAccuracy
+);
 
 const accuracyLabel = computed(() => {
   const current = locationStore.minAccuracy;
   if (current === null) return t("filters.accuracyOff");
   return `\u2264 ${humanReadableDistance(current, locationStore.units)}`;
+});
+
+// Speeds in km/h, from above any car to above any airliner with a tailwind.
+const SPEED_STOPS: (number | null)[] = [200, 300, 400, 600, 800, 1200, null];
+
+const speedInputId = "speed-filter";
+
+const speedIndex = useStops(
+  SPEED_STOPS,
+  () => locationStore.maxSpeed,
+  locationStore.setMaxSpeed
+);
+
+const speedLabel = computed(() => {
+  const current = locationStore.maxSpeed;
+  if (current === null) return t("filters.accuracyOff");
+  return `> ${humanReadableSpeed(current, locationStore.units)}`;
 });
 
 const userOptionClass = [

@@ -82,6 +82,8 @@
   "filters.accuracy": "Accuracy filter",
   "filters.accuracyOff": "off",
   "filters.accuracyHint": "Drop fixes reporting worse than this accuracy.",
+  "filters.speed": "Outlier filter",
+  "filters.speedHint": "Drop fixes that jump away faster than this and come back.",
   "units.label": "Units",
   "units.metric": "Metric",
   "units.imperial": "Imperial",
@@ -115,5 +117,5 @@
   "Exporting…": "Exporting…",
   "Export failed: {error}": "Export failed: {error}",
   "No location history to export": "No location history to export",
-  "export.hint": "One file per device for the shown period, as stored by the recorder. The accuracy filter is not applied."
+  "export.hint": "One file per device for the shown period, as stored by the recorder. Filters are not applied."
 }

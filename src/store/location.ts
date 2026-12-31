@@ -14,6 +14,7 @@ import {
 import * as bench from "@/bench";
 import { buildDateSlices, mergeHistorySlice } from "@/history";
 import { clearHistoryCache } from "@/historyCache";
+import { OutlierDetector } from "@/outliers";
 import { Track, tracksFromHistory } from "@/track";
 import type { RawLocationHistory, TrackHistory } from "@/track";
 import type {
@@ -70,6 +71,28 @@ interface Layers {
 
 function formatInitialDate(date: Date | string): string {
   return (date instanceof Date ? date.toISOString() : date).slice(0, 19);
+}
+
+/**
+ * A filter threshold chosen by the user, kept in local storage.
+ *
+ * @param key Local storage key
+ * @returns The threshold, "off", or null when nothing was chosen
+ */
+function useThresholdChoice(key: string) {
+  return useLocalStorage<number | "off" | null>(key, null, {
+    // Spelled out rather than inferred: with a null default the guessed
+    // serializer is a pass-through, which reads a stored threshold back as
+    // the string "50" instead of the number.
+    serializer: {
+      read: (raw: string) => {
+        if (raw === "off") return "off";
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+      },
+      write: (value) => String(value),
+    },
+  });
 }
 
 export const useLocationStore = defineStore("location", () => {
@@ -295,23 +318,8 @@ export const useLocationStore = defineStore("location", () => {
   // then quietly ignore every later change to the configuration - a real
   // problem for a setting people tune against their own data. "off" is a
   // choice, and a different thing from having chosen nothing.
-  const minAccuracyChoice = useLocalStorage<number | "off" | null>(
-    "owntracks-min-accuracy",
-    null,
-    {
-      // Spelled out rather than inferred: with a null default the guessed
-      // serializer is a pass-through, which reads a stored threshold back as
-      // the string "50" instead of the number.
-      serializer: {
-        read: (raw: string) => {
-          if (raw === "off") return "off";
-          const parsed = Number(raw);
-          return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-        },
-        write: (value) => String(value),
-      },
-    }
-  );
+  const minAccuracyChoice = useThresholdChoice("owntracks-min-accuracy");
+  const maxSpeedChoice = useThresholdChoice("owntracks-max-speed");
 
   /** The threshold in effect: the user's choice, else the configured one. */
   const minAccuracy = computed<number | null>(() => {
@@ -319,13 +327,28 @@ export const useLocationStore = defineStore("location", () => {
     return minAccuracyChoice.value === "off" ? null : minAccuracyChoice.value;
   });
 
+  /** The highest speed believed, in km/h, found in the same way. */
+  const maxSpeed = computed<number | null>(() => {
+    if (maxSpeedChoice.value === null) return config.filters.maxSpeed || null;
+    return maxSpeedChoice.value === "off" ? null : maxSpeedChoice.value;
+  });
+
   /**
-   * Apply a new accuracy threshold and re-derive everything that depends on
-   * it.
+   * Re-derive everything that depends on the filters.
    *
    * The derivation is a single pass over the history, so this costs one
    * rebuild rather than a reload: no request is made and the history itself
    * is untouched.
+   */
+  function applyFilters(): void {
+    rebuildDerived();
+    if (config.showDistanceTravelled) {
+      updateTravelStats(locationHistory.value);
+    }
+  }
+
+  /**
+   * Apply a new accuracy threshold.
    *
    * @param {Number | null} value Threshold in metres, or null for no filter
    */
@@ -333,10 +356,69 @@ export const useLocationStore = defineStore("location", () => {
     const next = value !== null && value > 0 ? value : null;
     if (next === minAccuracy.value) return;
     minAccuracyChoice.value = next === null ? "off" : next;
-    rebuildDerived();
-    if (config.showDistanceTravelled) {
-      updateTravelStats(locationHistory.value);
+    applyFilters();
+  }
+
+  /**
+   * Apply a new speed limit for recognizing outliers.
+   *
+   * @param value Speed in km/h, or null for no filter
+   */
+  function setMaxSpeed(value: number | null): void {
+    const next = value !== null && value > 0 ? value : null;
+    if (next === maxSpeed.value) return;
+    maxSpeedChoice.value = next === null ? "off" : next;
+    applyFilters();
+  }
+
+  // Outliers are found per track. Rebuilding the derivation starts over.
+  let outlierDetectors = new WeakMap<Track, OutlierDetector>();
+
+  /** Whether a location is too inaccurate to be used. */
+  function isInaccurate(track: Track, index: number): boolean {
+    // NaN marks an unreported accuracy, and NaN comparisons are false, so an
+    // unreported value is kept just as a missing field used to be.
+    return minAccuracy.value !== null && track.acc[index] > minAccuracy.value;
+  }
+
+  /**
+   * Whether the filters leave a location out of the map and the totals.
+   *
+   * @param track Track holding the location
+   * @param index Index of the location within the track
+   * @returns True if it is left out
+   */
+  function isFiltered(track: Track, index: number): boolean {
+    return (
+      isInaccurate(track, index) ||
+      Boolean(outlierDetectors.get(track)?.outliers.has(index))
+    );
+  }
+
+  /**
+   * Look for outliers among locations added to the end of a track.
+   *
+   * @param track Track that was extended
+   * @param from Index of the first added location
+   * @param to Index after the last one
+   * @returns True if a location before `from` turned out to be an outlier, in
+   *   which case what was derived from it has to be rebuilt
+   */
+  function findOutliers(track: Track, from: number, to: number): boolean {
+    if (maxSpeed.value === null) return false;
+    let detector = outlierDetectors.get(track);
+    if (!detector) {
+      detector = new OutlierDetector(track, maxSpeed.value);
+      outlierDetectors.set(track, detector);
     }
+    let outdated = false;
+    for (let i = from; i < to; i++) {
+      // Inaccurate locations say nothing about the ones around them.
+      if (isInaccurate(track, i)) continue;
+      const earliest = detector.add(i);
+      if (earliest !== null && earliest < from) outdated = true;
+    }
+    return outdated;
   }
 
   // Configuration that shapes the derivation. Read once: the user config is
@@ -418,11 +500,7 @@ export const useLocationStore = defineStore("location", () => {
    * @param {Number} index Index of the point within the track
    */
   function extendDerived(track: Track, index: number): void {
-    // NaN marks an unreported accuracy, and NaN comparisons are false, so an
-    // unreported value is kept just as a missing field used to be.
-    if (minAccuracy.value !== null && track.acc[index] > minAccuracy.value) {
-      return;
-    }
+    if (isFiltered(track, index)) return;
 
     const lat = track.lat[index];
     const rawLon = track.lon[index];
@@ -491,11 +569,13 @@ export const useLocationStore = defineStore("location", () => {
   function rebuildDerived(): void {
     bench.mark("store:rebuildDerived");
     derived = createDerivedState();
+    outlierDetectors = new WeakMap();
     const history = locationHistory.value;
 
     Object.keys(history).forEach((user) => {
       Object.keys(history[user]).forEach((device) => {
         const track = history[user][device];
+        findOutliers(track, 0, track.length);
         for (let i = 0; i < track.length; i++) {
           extendDerived(track, i);
         }
@@ -702,6 +782,10 @@ export const useLocationStore = defineStore("location", () => {
     if (location.tst > track.lastTst()) {
       const index = track.push(location);
       triggerRef(locationHistory);
+      if (findOutliers(track, index, index + 1)) {
+        rebuildDerived();
+        return;
+      }
       bench.mark("store:extendDerived");
       extendDerived(track, index);
       bench.measure("store:extendDerived", 1);
@@ -731,16 +815,23 @@ export const useLocationStore = defineStore("location", () => {
     bench.mark("store:appendHistorySlice");
     const ranges = mergeHistorySlice(locationHistory.value, slice);
 
-    let added = 0;
-    ranges.forEach(({ track, from, to }) => {
-      for (let i = from; i < to; i++) {
-        extendDerived(track, i);
-      }
-      added += to - from;
-    });
+    const added = ranges.reduce((sum, { from, to }) => sum + to - from, 0);
+    // Every range has to be examined, so this cannot stop at the first match.
+    const outdated = ranges.filter(({ track, from, to }) =>
+      findOutliers(track, from, to)
+    );
 
     triggerRef(locationHistory);
-    publishDerived();
+    if (outdated.length > 0) {
+      rebuildDerived();
+    } else {
+      ranges.forEach(({ track, from, to }) => {
+        for (let i = from; i < to; i++) {
+          extendDerived(track, i);
+        }
+      });
+      publishDerived();
+    }
     bench.measure("store:appendHistorySlice", added);
     return added;
   }
@@ -959,9 +1050,7 @@ export const useLocationStore = defineStore("location", () => {
         let referenceAlt: number | null = null;
 
         for (let i = 0; i < track.length; i++) {
-          if (minAccuracy.value !== null && track.acc[i] > minAccuracy.value) {
-            continue;
-          }
+          if (isFiltered(track, i)) continue;
           const latLng = { lat: track.lat[i], lng: track.lon[i] };
 
           if (lastLatLng !== null) {
@@ -1111,6 +1200,9 @@ export const useLocationStore = defineStore("location", () => {
     unitsChoice,
     minAccuracy,
     setMinAccuracy,
+    maxSpeed,
+    setMaxSpeed,
+    isFiltered,
     layers,
     startDateTime,
     endDateTime,
@@ -1126,6 +1218,7 @@ export const useLocationStore = defineStore("location", () => {
     notifyHistoryChanged,
     setLocationHistory,
     appendLocationToHistory,
+    appendHistorySlice,
     populateStateFromQuery,
     loadData,
     reloadData,
