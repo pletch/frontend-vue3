@@ -12,16 +12,40 @@ describe("API", () => {
     fetchMocker.resetMocks();
   });
 
-  test("getVersion", async () => {
+  test("getRecorderInfo", async () => {
     fetchMocker.mockResponse(JSON.stringify({ version: "1.2.3" }));
 
-    const version = await api.getVersion();
-    expect(version).toBe("1.2.3");
+    const info = await api.getRecorderInfo();
+    expect(info).toEqual({ version: "1.2.3", features: [] });
 
     expect(fetchMocker.mock.calls.length).toEqual(1);
     expect(fetchMocker.mock.calls[0][0]).toEqual(
       "http://localhost:3000/api/0/version"
     );
+  });
+
+  test("getRecorderInfo with features", async () => {
+    fetchMocker.mockResponse(
+      JSON.stringify({ version: "1.2.3", features: ["visits"] })
+    );
+    expect((await api.getRecorderInfo()).features).toEqual(["visits"]);
+  });
+
+  test("getVisits", async () => {
+    const page = { visits: [], next: "1:2", until: 1 };
+    fetchMocker.mockResponse(JSON.stringify(page));
+    const place = { lat: 1.23456789, lng: -2 };
+
+    expect(await api.getVisits("foo", "bar", place)).toEqual(page);
+    await api.getVisits("foo", "bar", place, {
+      cursor: "1:2",
+      limit: 5,
+      accuracy: 50,
+    });
+    expect(fetchMocker.mock.calls.map(([url]) => url)).toEqual([
+      "http://localhost:3000/api/0/visits?user=foo&device=bar&lat=1.234568&lon=-2.000000",
+      "http://localhost:3000/api/0/visits?user=foo&device=bar&lat=1.234568&lon=-2.000000&limit=5&accuracy=50&cursor=1%3A2",
+    ]);
   });
 
   test("getUsers", async () => {
@@ -231,7 +255,7 @@ describe("API", () => {
   test("rejects with an ApiError on a non-OK status", async () => {
     fetchMocker.mockResponse("Not found", { status: 404 });
 
-    await expect(api.getVersion()).rejects.toMatchObject({
+    await expect(api.getRecorderInfo()).rejects.toMatchObject({
       name: "ApiError",
       status: 404,
     });

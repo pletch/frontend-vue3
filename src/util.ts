@@ -293,6 +293,36 @@ export function getUserColorPalette(): Color[] {
   return [...USER_COLORS];
 }
 
+/**
+ * Format a duration for display, in its two largest units.
+ *
+ * @param seconds Duration in seconds
+ * @param [locale] Language to use
+ * @returns Human-readable duration, e.g. "2 hr 5 min"
+ */
+export function humanReadableDuration(
+  seconds: number,
+  locale?: string
+): string {
+  const minutes = Math.floor(seconds / 60);
+  const parts = [
+    { value: Math.floor(minutes / 1440), unit: "day" },
+    { value: Math.floor(minutes / 60) % 24, unit: "hour" },
+    { value: minutes % 60, unit: "minute" },
+  ];
+  const first = parts.findIndex(({ value }) => value > 0);
+  return (first < 0 ? parts.slice(-1) : parts.slice(first, first + 2))
+    .filter(({ value }, i) => value > 0 || i === 0)
+    .map(({ value, unit }) =>
+      new Intl.NumberFormat(locale, {
+        style: "unit",
+        unit,
+        unitDisplay: "short",
+      }).format(value)
+    )
+    .join(" ");
+}
+
 // Byte-size units, largest first.
 const BYTE_UNITS = [
   { limit: 1024 ** 3, suffix: "GB" },
