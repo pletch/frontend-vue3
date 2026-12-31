@@ -6,7 +6,8 @@
  * roughly 33 MB when their strings are shared and 61 MB when they are not.
  * The same data in typed arrays is about 7 MB.
  *
- * Only the fields the app actually reads from history are kept. Popups are
+ * Only the fields the app actually reads from history are kept, and requested:
+ * anything added here has to be added to `HISTORY_FIELDS` too. Popups are
  * shown for last-known locations, for the playback marker and for a clicked
  * history point, so the full record is only ever needed one at
  * a time and can be materialised on demand with `at()`.

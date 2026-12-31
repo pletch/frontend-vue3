@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { HISTORY_FIELDS } from "@/api";
 import { Track, tracksFromHistory } from "@/track";
 
 /**
@@ -222,4 +223,23 @@ test("the place of a location moves along when one is inserted", () => {
     { code: "", city: "" },
     { code: "DE", city: "" },
   ]);
+});
+
+test("everything kept of a location is requested from the recorder", () => {
+  const full = {
+    ...{ _type: "location", tst: 1, lat: 1, lon: 2, acc: 3, alt: 4, vel: 5 },
+    ...{ motionactivities: ["walking"], cc: "FR", locality: "Tours" },
+    ...{ poi: "Lunch", image: "/9j/4A==", imagename: "IMG_1" },
+  };
+  const requested = Object.fromEntries(
+    Object.entries(full).filter(([key]) => HISTORY_FIELDS.includes(key))
+  );
+  expect(requested).toEqual(full);
+
+  const track = Track.from("alice", "phone", [
+    /** @type {any} */ (requested),
+  ]);
+  const { cc, locality, ...rest } = full;
+  expect(track.at(0)).toEqual({ ...rest, username: "alice", device: "phone" });
+  expect(track.placeAt(0)).toEqual({ code: cc, city: locality });
 });

@@ -186,7 +186,7 @@ describe("API", () => {
 
     expect(fetchMocker.mock.calls.length).toEqual(1);
     expect(fetchMocker.mock.calls[0][0]).toEqual(
-      "http://localhost:3000/api/0/locations?from=1970-01-01T00%3A00%3A00&to=1970-12-31T23%3A59%3A59&user=foo&device=phone&format=json"
+      "http://localhost:3000/api/0/locations?from=1970-01-01T00%3A00%3A00&to=1970-12-31T23%3A59%3A59&user=foo&device=phone&format=json&fields=_type%2Ctst%2Clat%2Clon%2Cacc%2Calt%2Cvel%2Cmotionactivities%2Ccc%2Clocality%2Cpoi%2Cimage%2Cimagename"
     );
   });
 
@@ -236,13 +236,13 @@ describe("API", () => {
 
     expect(fetchMocker.mock.calls.length).toEqual(3);
     expect(fetchMocker.mock.calls[0][0]).toEqual(
-      "http://localhost:3000/api/0/locations?from=1970-01-01T00%3A00%3A00&to=1970-12-31T23%3A59%3A59&user=foo&device=phone&format=json"
+      "http://localhost:3000/api/0/locations?from=1970-01-01T00%3A00%3A00&to=1970-12-31T23%3A59%3A59&user=foo&device=phone&format=json&fields=_type%2Ctst%2Clat%2Clon%2Cacc%2Calt%2Cvel%2Cmotionactivities%2Ccc%2Clocality%2Cpoi%2Cimage%2Cimagename"
     );
     expect(fetchMocker.mock.calls[1][0]).toEqual(
-      "http://localhost:3000/api/0/locations?from=1970-01-01T00%3A00%3A00&to=1970-12-31T23%3A59%3A59&user=foo&device=tablet&format=json"
+      "http://localhost:3000/api/0/locations?from=1970-01-01T00%3A00%3A00&to=1970-12-31T23%3A59%3A59&user=foo&device=tablet&format=json&fields=_type%2Ctst%2Clat%2Clon%2Cacc%2Calt%2Cvel%2Cmotionactivities%2Ccc%2Clocality%2Cpoi%2Cimage%2Cimagename"
     );
     expect(fetchMocker.mock.calls[2][0]).toEqual(
-      "http://localhost:3000/api/0/locations?from=1970-01-01T00%3A00%3A00&to=1970-12-31T23%3A59%3A59&user=bar&device=laptop&format=json"
+      "http://localhost:3000/api/0/locations?from=1970-01-01T00%3A00%3A00&to=1970-12-31T23%3A59%3A59&user=bar&device=laptop&format=json&fields=_type%2Ctst%2Clat%2Clon%2Cacc%2Calt%2Cvel%2Cmotionactivities%2Ccc%2Clocality%2Cpoi%2Cimage%2Cimagename"
     );
   });
 

@@ -352,7 +352,19 @@ export async function getLastLocations(
 }
 
 /**
+ * What to request of each location in the history.
+ *
+ * Only what `Track` keeps: the recorder sends several times as much otherwise.
+ */
+export const HISTORY_FIELDS = [
+  ...["_type", "tst", "lat", "lon", "acc", "alt", "vel", "motionactivities"],
+  ...["cc", "locality", "poi", "image", "imagename"],
+];
+
+/**
  * Get the location history of a specific user/device.
+ *
+ * The locations only have the fields listed in `HISTORY_FIELDS`.
  *
  * @param user Username
  * @param device Device name
@@ -378,6 +390,7 @@ export async function getUserDeviceLocationHistory(
       user,
       device,
       format: "json",
+      fields: HISTORY_FIELDS.join(","),
     },
     fetchOptions,
     onProgress
