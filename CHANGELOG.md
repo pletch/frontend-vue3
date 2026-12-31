@@ -52,6 +52,7 @@ Dates are in UTC.
 - Added a statistics panel charting altitude and speed over time for the selected device. Contributed by abernicht.
 - Dragging across the statistics graph zooms the displayed period to the selection, with a button to go back.
 - Added an accent color to Display settings, which replaces the configured `primaryColor` in that browser. Contributed by abernicht.
+- The Docker container no longer runs as root, and can be run as any user (`--user`) and with a read-only file system. Upstream owntracks/frontend#158.
 - Added an export menu that downloads the shown location history as JSON, GPX, GeoJSON or CSV, one file per device. The files come straight from the recorder, so they hold every recorded field. Upstream owntracks/frontend#165.
 - Added an option in Display settings to move the header to the bottom on phones held upright. Contributed by abernicht.
 - The device is now chosen from the same kind of menu as the users. Contributed by abernicht.
