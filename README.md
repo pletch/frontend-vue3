@@ -48,6 +48,7 @@ This fork introduces several major architectural improvements and features over 
 - Automatic live WebSocket location injection for real-time tracking without API reloads
 - Calculation of distance travelled
 - Cities and countries visited, if the recorder has [reverse geocoding](https://github.com/owntracks/recorder#reverse-geo) set up
+- "When was I last here?" for any place on the map, by right-clicking it or holding a finger on it. Requires a recorder with the `visits` API, such as [this fork](https://github.com/pletch/recorder); it is hidden otherwise
 - Fetched location history is kept in the browser, so older days load without another request
 - Export of the location history as JSON, GPX, GeoJSON or CSV
 - Highly customisable

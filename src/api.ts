@@ -1,3 +1,4 @@
+import type { VisitsPage } from "@/visits";
 import config from "@/config";
 import { getCachedHistory } from "@/historyCache";
 import { log, LOG_WARNING, LOG_ERROR } from "@/logging";
@@ -219,16 +220,67 @@ async function readJsonWithProgress(
   return JSON.parse(new TextDecoder().decode(body));
 }
 
+/** Which recorder this is, and what it can do. */
+export interface RecorderInfo {
+  version: string;
+  /** What its API offers that not every recorder's does. */
+  features: string[];
+}
+
 /**
- * Get the recorder's version.
+ * Get the recorder's version and features.
  *
- * @returns Version
+ * @returns Version and features, which are empty for most recorders
  */
-export async function getVersion(): Promise<string> {
-  const json = await fetchJson("/api/0/version");
-  const version = json.version;
-  log("API", () => `[getVersion] ${version}`);
-  return version;
+export async function getRecorderInfo(): Promise<RecorderInfo> {
+  const { version, features } = await fetchJson("/api/0/version");
+  const info = { version, features: Array.isArray(features) ? features : [] };
+  log("API", () => `[getRecorderInfo] ${version} ${info.features.join(", ")}`);
+  return info;
+}
+
+/**
+ * Get the visits of a device to a place, most recent first.
+ *
+ * Only for recorders with the feature "visits". They search for a short time
+ * per request, so there can be fewer results than asked for, and more to come.
+ *
+ * @param user Username
+ * @param device Device name
+ * @param place Coordinates of the place
+ * @param options Further parameters
+ * @param [options.cursor] Where to continue an earlier search
+ * @param [options.limit] Number of visits to return at most
+ * @param [options.accuracy] Ignore locations less accurate than this
+ * @param [options.fetchOptions] fetch() options
+ * @returns Visits, and where to continue
+ */
+export async function getVisits(
+  user: User,
+  device: Device,
+  { lat, lng }: { lat: number; lng: number },
+  {
+    cursor,
+    limit,
+    accuracy,
+    fetchOptions,
+  }: {
+    cursor?: string;
+    limit?: number;
+    accuracy?: number | null;
+    fetchOptions?: RequestInit;
+  } = {}
+): Promise<VisitsPage> {
+  const params: Record<string, string> = {
+    user,
+    device,
+    lat: lat.toFixed(6),
+    lon: lng.toFixed(6),
+  };
+  if (limit) params.limit = String(limit);
+  if (typeof accuracy === "number") params.accuracy = String(accuracy);
+  if (cursor) params.cursor = cursor;
+  return fetchJson("/api/0/visits", params, fetchOptions);
 }
 
 /**

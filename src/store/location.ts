@@ -121,6 +121,9 @@ export const useLocationStore = defineStore("location", () => {
   const isMobileNavOpen = ref(false);
   const frontendVersion = ref(import.meta.env.PACKAGE_VERSION);
   const recorderVersion = ref("");
+  const recorderFeatures = ref<string[]>([]);
+  // The place last asked about with "When was I last here?".
+  const visitPlace = ref<{ lat: number; lng: number } | null>(null);
   const users = ref<User[]>([]);
   const devices = ref<Record<User, Device[]>>({});
   const lastLocations = shallowRef<OTLocation[]>([]);
@@ -685,6 +688,25 @@ export const useLocationStore = defineStore("location", () => {
     return { track, length: track ? track.length : 0 };
   });
 
+  /** Devices of the selected users, whether they have been anywhere or not. */
+  const selectedDevices = computed(() =>
+    Object.entries(devices.value).flatMap(([user, names]) =>
+      isUserSelected(user)
+        ? names
+            .filter(
+              (device) =>
+                !selectedDevice.value || selectedDevice.value === device
+            )
+            .map((device) => ({ user, device }))
+        : []
+    )
+  );
+
+  /** Whether the recorder can search for visits to a place. */
+  const canSearchVisits = computed(() =>
+    recorderFeatures.value.includes("visits")
+  );
+
   // Devices whose history is on the map, for exporting what is shown.
   const shownDevices = computed(() =>
     Object.entries(locationHistory.value).flatMap(([user, byDevice]) =>
@@ -1186,7 +1208,9 @@ export const useLocationStore = defineStore("location", () => {
   }
 
   async function getRecorderVersion() {
-    recorderVersion.value = await api.getVersion();
+    const { version, features } = await api.getRecorderInfo();
+    recorderVersion.value = version;
+    recorderFeatures.value = features;
   }
 
   /**
@@ -1279,6 +1303,9 @@ export const useLocationStore = defineStore("location", () => {
     historyReloadVersion,
     selectedDeviceHistory,
     shownDevices,
+    selectedDevices,
+    canSearchVisits,
+    visitPlace,
     userColor,
     selectedUser,
     selectedUsers,

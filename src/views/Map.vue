@@ -94,12 +94,14 @@ import type {
   Popup as MapLibrePopup,
   MapLayerMouseEvent,
   GeoJSONSource,
+  LngLat,
 } from "maplibre-gl";
 
 let maplibregl: typeof MapLibreGL;
 import { useLocationStore } from "@/store/location";
 import config from "@/config";
 import { useDark } from "@vueuse/core";
+import { useI18n } from "vue-i18n";
 import {
   humanReadableSpeed,
   humanReadableAltitude,
@@ -138,6 +140,7 @@ const mapContainer = ref<HTMLElement | null>(null);
 let map: MapLibreMap | null = null;
 let fog: Fog | null = null;
 const locationStore = useLocationStore();
+const { t } = useI18n();
 
 const SOFTWARE_RENDERERS = ["swiftshader", "llvmpipe", "software"];
 
@@ -1289,6 +1292,104 @@ const onPoiClick = (e: MapLayerMouseEvent): void => {
   if (location) openHistoryPopup(location, poi.coordinate);
 };
 
+let placeMenu: MapLibrePopup | null = null;
+let placeMarker: MapLibreMarker | null = null;
+
+/** Close the menu of a place, if it is open. */
+const closePlaceMenu = (): void => {
+  placeMenu?.remove();
+  placeMenu = null;
+};
+
+/**
+ * Open the menu of a place on the map.
+ *
+ * All there is to choose depends on the recorder, so with most recorders there
+ * is no menu.
+ *
+ * @param lngLat Place that was right-clicked or held
+ */
+const openPlaceMenu = (lngLat: LngLat): void => {
+  closePlaceMenu();
+  if (!map || !locationStore.canSearchVisits) return;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className =
+    "px-3 py-2 text-sm font-medium text-gray-800 rounded-lg hover:bg-gray-100 cursor-pointer";
+  button.textContent = t("visits.title");
+  button.addEventListener("click", () => {
+    closePlaceMenu();
+    const { lat, lng } = lngLat.wrap();
+    locationStore.visitPlace = { lat, lng };
+  });
+
+  placeMenu = new maplibregl.Popup({
+    className: "maplibre-popup-custom",
+    closeButton: false,
+    // Lifting the finger that opened it can count as a click.
+    closeOnClick: false,
+  })
+    .setLngLat(lngLat)
+    .setDOMContent(button)
+    .addTo(map);
+};
+
+/** How long to hold a finger on the map for the menu, in milliseconds. */
+const LONG_PRESS = 500;
+
+/**
+ * Open the menu of a place on right-click, or when holding a finger there.
+ *
+ * @param target Map to listen on
+ */
+const listenForPlaceMenu = (target: MapLibreMap): void => {
+  let timer: number | undefined;
+  let held = false;
+  const cancel = () => window.clearTimeout(timer);
+
+  // Some browsers send this for a long press as well, but not on iOS.
+  target.on("contextmenu", (e) => {
+    cancel();
+    openPlaceMenu(e.lngLat);
+  });
+  target.on("touchstart", (e) => {
+    cancel();
+    held = false;
+    if (e.points.length !== 1) return;
+    timer = window.setTimeout(() => {
+      held = true;
+      openPlaceMenu(e.lngLat);
+    }, LONG_PRESS);
+  });
+  target.on("touchmove", cancel);
+  target.on("touchend", cancel);
+  target.on("touchcancel", cancel);
+  target.on("movestart", cancel);
+  target.on("click", () => {
+    if (!held) closePlaceMenu();
+    held = false;
+  });
+};
+
+/** Mark the place that is being asked about. */
+const renderPlaceMarker = (): void => {
+  placeMarker?.remove();
+  placeMarker = null;
+  const place = locationStore.visitPlace;
+  if (map && place) {
+    placeMarker = new maplibregl.Marker({ color: "#dc2626" })
+      .setLngLat(place)
+      .addTo(map);
+
+    // The results cover the lower part of the map, so keep the marker above.
+    const { clientHeight } = map.getContainer();
+    if (map.project(place).y > clientHeight * 0.3) {
+      map.easeTo({ center: place, offset: [0, -0.25 * clientHeight] });
+    }
+  }
+};
+
 onMounted(async () => {
   if (!webglSupported) return;
 
@@ -1313,6 +1414,7 @@ onMounted(async () => {
   }
 
   syncScaleControls();
+  listenForPlaceMenu(map);
   fog = createFog(map);
 
   if (bench.isEnabled()) {
@@ -1451,6 +1553,8 @@ watch(
     if (historyPopupUser && isHiddenUser(historyPopupUser)) closeHistoryPopup();
   }
 );
+
+watch(() => locationStore.visitPlace, renderPlaceMarker);
 
 onUnmounted(() => {
   closeHistoryPopup();

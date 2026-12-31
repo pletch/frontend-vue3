@@ -498,10 +498,14 @@
     @select-range="zoomToRange"
     @reset-zoom="resetZoom"
   />
+  <VisitsPanel
+    v-if="locationStore.visitPlace"
+    @select-range="applyDateRange"
+  />
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { useLocationStore } from "@/store/location";
 import type { LayerName } from "@/store/location";
 import { useWindowSize, useDark, useToggle } from "@vueuse/core";
@@ -531,6 +535,7 @@ import "vue-datepicker-next/index.css";
 import DropdownButton from "@/components/DropdownButton.vue";
 import ExportMenu from "@/components/ExportMenu.vue";
 import StatsGraph from "@/components/StatsGraph.vue";
+import VisitsPanel from "@/components/VisitsPanel.vue";
 import { ACCENT_OPTIONS, applyAccent, getStoredAccent } from "@/accent";
 import { headerAtBottom, headerBottom, isPortraitPhone } from "@/ui";
 import { endingNow, shiftRange, wholeDays, wholeMonths } from "@/dateRange";
@@ -565,6 +570,16 @@ const showMobileNav = computed({
 });
 const showTimeRangePanel = ref(false);
 const showStats = ref(false);
+// These two panels are in the same place, so opening one closes the other.
+watch(showStats, (shown) => {
+  if (shown) locationStore.visitPlace = null;
+});
+watch(
+  () => locationStore.visitPlace,
+  (place) => {
+    if (place) showStats.value = false;
+  }
+);
 
 const shortcuts = computed(() => [
   {
