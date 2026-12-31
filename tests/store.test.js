@@ -967,3 +967,78 @@ describe("shownDevices", () => {
     ]);
   });
 });
+
+describe("accuracy by zoom level", () => {
+  /** @type {ReturnType<typeof useLocationStore>} */
+  let store;
+
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    store = useLocationStore();
+    store.setLocationHistory({
+      alice: {
+        phone: [5, 15, 30, 1000].map((acc, i) =>
+          location(100 + i, { lat: 1 + i / 100, acc })
+        ),
+      },
+    });
+    store.setMinAccuracy(10);
+  });
+
+  test("is off by default", () => {
+    expect(store.setFilterZoom(5)).toBe(false);
+    expect(store.drawnMinAccuracy).toBe(10);
+  });
+
+  test("doubles the limit for each level zoomed out", () => {
+    store.setAccuracyByZoom(true);
+    expect(
+      [18, 13, 12.9, 11, 9].map((zoom) => {
+        store.setFilterZoom(zoom);
+        return [store.drawnMinAccuracy, store.mapGeoData.count];
+      })
+    ).toEqual([
+      [10, 1],
+      [10, 1],
+      [20, 2],
+      [40, 3],
+      [160, 3],
+    ]);
+  });
+
+  test("filters again only when the limit changes", () => {
+    store.setAccuracyByZoom(true);
+    expect(store.setFilterZoom(16)).toBe(false);
+    expect(store.setFilterZoom(10)).toBe(true);
+    expect(store.setFilterZoom(10.5)).toBe(false);
+    store.setMinAccuracy(null);
+    expect(store.setFilterZoom(5)).toBe(false);
+    expect(store.mapGeoData.count).toBe(4);
+  });
+
+  test("leaves the totals alone", () => {
+    store.setMinAccuracy(20);
+    const total = store.distanceTravelled;
+    expect(total).toBeGreaterThan(0);
+    store.setAccuracyByZoom(true);
+    store.setFilterZoom(5);
+    expect(store.mapGeoData.count).toBe(4);
+    store.updateTravelStats(store.locationHistory);
+    expect(store.distanceTravelled).toBe(total);
+  });
+
+  test("turning it off applies the limit as set again", () => {
+    store.setAccuracyByZoom(true);
+    store.setFilterZoom(5);
+    store.setAccuracyByZoom(false);
+    expect(store.mapGeoData.count).toBe(1);
+  });
+
+  test("remembers the choice", async () => {
+    store.setAccuracyByZoom(true);
+    await nextTick();
+    setActivePinia(createPinia());
+    expect(useLocationStore().accuracyByZoom).toBe(true);
+  });
+});

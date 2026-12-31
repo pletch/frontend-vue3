@@ -114,6 +114,31 @@
             <p class="mt-1 text-xs text-gray-500 leading-snug">
               {{ $t("filters.accuracyHint") }}
             </p>
+            <label
+              v-if="locationStore.minAccuracy !== null"
+              class="mt-2 flex items-start gap-2 text-sm text-gray-800 cursor-pointer"
+              :title="$t('filters.accuracyByZoomHint')"
+            >
+              <input
+                type="checkbox"
+                class="mt-0.5 accent-primary cursor-pointer"
+                :checked="locationStore.accuracyByZoom"
+                @change="
+                  locationStore.setAccuracyByZoom(
+                    ($event.target as HTMLInputElement).checked
+                  )
+                "
+              />
+              <span>
+                {{ $t("filters.accuracyByZoom") }}
+                <span
+                  v-if="locationStore.accuracyByZoom"
+                  class="block text-xs text-gray-500 tabular-nums"
+                >
+                  {{ drawnAccuracyLabel }}
+                </span>
+              </span>
+            </label>
           </div>
           <div class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2">
             <label
@@ -785,6 +810,15 @@ const accuracyLabel = computed(() => {
   if (current === null) return t("filters.accuracyOff");
   return `\u2264 ${humanReadableDistance(current, locationStore.units)}`;
 });
+
+const drawnAccuracyLabel = computed(() =>
+  t("filters.accuracyNow", {
+    accuracy: humanReadableDistance(
+      locationStore.drawnMinAccuracy ?? 0,
+      locationStore.units
+    ),
+  })
+);
 
 // Speeds in km/h, from above any car to above any airliner with a tailwind.
 const SPEED_STOPS: (number | null)[] = [200, 300, 400, 600, 800, 1200, null];

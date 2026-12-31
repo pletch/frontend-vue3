@@ -13,9 +13,11 @@
       v-if="active"
       ref="menuRef"
       :class="[
-        inPlace ? '' : 'absolute left-0 z-[100]',
+        inPlace
+          ? 'overflow-hidden'
+          : 'absolute left-0 z-[100] max-h-[calc(100vh-4rem)] overflow-y-auto',
         'mt-2 min-w-[220px] rounded-md shadow-lg bg-white border border-separator',
-        'ring-1 ring-black ring-opacity-5 py-1 overflow-hidden focus:outline-none',
+        'ring-1 ring-black ring-opacity-5 py-1 focus:outline-none',
       ]"
     >
       <slot />

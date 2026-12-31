@@ -52,6 +52,7 @@ Dates are in UTC.
 - Added a statistics panel charting altitude and speed over time for the selected device. Contributed by abernicht.
 - Dragging across the statistics graph zooms the displayed period to the selection, with a button to go back.
 - Added an accent color to Display settings, which replaces the configured `primaryColor` in that browser. Contributed by abernicht.
+- The accuracy filter can now get looser when zooming out ("Loosen when zoomed out" in Display settings, or `filters.accuracyByZoom`), so that a long trip keeps its less accurate locations while a walk stays precise. Upstream owntracks/frontend#84.
 - Points of interest sent with a photo now show it as a thumbnail on the map. Clicking any point of interest opens a popup with the full thumbnail and details. History stored in the browser is fetched again once to include the photos. Upstream owntracks/frontend#140.
 - Added a fog of war to Display settings, which covers the map except for the places visited in the selected period. The cleared radius is set by `map.fog.radius`. Upstream owntracks/frontend#141.
 - Added an outlier filter to Display settings (`filters.maxSpeed`). It leaves out locations that jump away at an impossible speed and come back, however accurate they claim to be. Upstream owntracks/frontend#34.
@@ -108,6 +109,7 @@ Dates are in UTC.
 - The units value left in storage by earlier versions is discarded rather than honoured. No interface has ever written it - there is no units control - so any value there was a frozen configuration default rather than a preference.
 - The close button on a device popup was all but invisible. MapLibre ships it unstyled - a 12px glyph pinned to the corner with no padding of its own - which works against the library's default content padding but not against ours, which is zero: it landed on the border radius as a 7px sliver. It is now a 28px button with its own background, growing to 44px on touch devices, and the device name is kept clear of it.
 
+- Menus in the header scroll when they are taller than the window, instead of being cut off.
 - Changing the date range several times in quick succession could mix the history of two ranges, because a replaced request took away the means to cancel the one after it.
 - Elevation gain and loss no longer add up GPS jitter. Altitude changes count once they reach `filters.minElevationChange`, 5 m by default; set it to `0` to count every change as before.
 - Elevation gain and loss no longer count a location without an altitude as being at sea level, which added a false descent and climb around each one.
