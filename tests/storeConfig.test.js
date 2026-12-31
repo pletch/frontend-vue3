@@ -319,3 +319,93 @@ describe("incremental derivation under a filtering configuration", () => {
     expect(incremental.count).toBe(20);
   });
 });
+
+describe("elevation gain and loss", () => {
+  /**
+   * Total the climb and descent over a series of altitudes.
+   *
+   * @param {(number | undefined)[]} altitudes Altitudes, oldest first
+   * @param {DeepPartial<Config>} [config] User configuration to apply
+   * @param {number[]} [longitudes] Longitude of each location
+   * @returns {Promise<number[]>} Elevation gain and loss
+   */
+  async function gainAndLoss(altitudes, config = {}, longitudes = []) {
+    const store = await storeWithConfig(config);
+    altitudes.forEach((alt, i) =>
+      store.appendLocationToHistory({
+        _type: "location",
+        username: "alice",
+        device: "phone",
+        tst: 100 + i,
+        lat: 1,
+        lon: longitudes[i] ?? 2,
+        acc: 10,
+        ...(alt === undefined ? {} : { alt }),
+      })
+    );
+    store.updateTravelStats(store.locationHistory);
+    return [store.elevationGain, store.elevationLoss];
+  }
+
+  const everyChange = { filters: { minElevationChange: 0 } };
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  test("totals climbs and descents separately", async () => {
+    expect(await gainAndLoss([100, 130, 110])).toEqual([30, 20]);
+  });
+
+  test("ignores jitter below the default threshold", async () => {
+    expect(await gainAndLoss([100, 104, 99, 103, 100])).toEqual([0, 0]);
+  });
+
+  test("counts a slow climb made of small steps", async () => {
+    expect(await gainAndLoss([100, 104, 108, 112, 116, 120, 124])).toEqual([
+      24, 0,
+    ]);
+  });
+
+  test("counts a change of exactly the threshold", async () => {
+    expect(await gainAndLoss([100, 105, 100])).toEqual([5, 5]);
+  });
+
+  test("follows a configured threshold", async () => {
+    const config = { filters: { minElevationChange: 3 } };
+    expect(await gainAndLoss([100, 104, 102, 99], config)).toEqual([4, 5]);
+  });
+
+  test("a threshold of 0 counts every change", async () => {
+    expect(await gainAndLoss([100, 104, 99, 103, 100], everyChange)).toEqual([
+      8, 8,
+    ]);
+  });
+
+  test("measures across locations without an altitude", async () => {
+    expect(await gainAndLoss([100, undefined, 110], everyChange)).toEqual([
+      10, 0,
+    ]);
+  });
+
+  test("ignores missing altitudes at either end", async () => {
+    expect(
+      await gainAndLoss([undefined, 100, 90, undefined], everyChange)
+    ).toEqual([0, 10]);
+  });
+
+  test("counts a reported altitude of 0", async () => {
+    expect(await gainAndLoss([10, 0, 5], everyChange)).toEqual([5, 10]);
+  });
+
+  test("is zero when no altitude is reported", async () => {
+    expect(await gainAndLoss([undefined, undefined])).toEqual([0, 0]);
+  });
+
+  test("leaves out the change across a break in the track", async () => {
+    const config = { map: { maxPointDistance: 1000 } };
+    expect(
+      await gainAndLoss([100, 120, 500, 530], config, [2, 2, 3, 3])
+    ).toEqual([50, 0]);
+  });
+});

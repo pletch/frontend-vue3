@@ -919,28 +919,41 @@ export const useLocationStore = defineStore("location", () => {
       Object.keys(history[user]).forEach((device) => {
         const track = history[user][device];
         let lastLatLng = null;
+        // The altitude that changes are measured from. It only moves once a
+        // change reaches the threshold, so GPS jitter does not add up while a
+        // slow climb still does. Locations without an altitude are skipped
+        // rather than read as sea level.
+        let referenceAlt: number | null = null;
 
         for (let i = 0; i < track.length; i++) {
           if (minAccuracy.value !== null && track.acc[i] > minAccuracy.value) {
             continue;
           }
-          const alt = track.alt[i];
-          const latLng = {
-            lat: track.lat[i],
-            lng: track.lon[i],
-            alt: Number.isNaN(alt) ? 0 : alt,
-          };
+          const latLng = { lat: track.lat[i], lng: track.lon[i] };
 
           if (lastLatLng !== null) {
             const distance = distanceBetweenCoordinates(lastLatLng, latLng);
-            const elevationChange = latLng.alt - lastLatLng.alt;
             if (maxPointDistance === null || distance <= maxPointDistance) {
               dist += distance;
-              if (elevationChange >= 0) gain += elevationChange;
-              else loss += -elevationChange;
+            } else {
+              // The track is broken here, so the climb across it is unknown.
+              referenceAlt = null;
             }
           }
           lastLatLng = latLng;
+
+          const alt = track.alt[i];
+          if (!Number.isNaN(alt)) {
+            const elevationChange = alt - (referenceAlt ?? alt);
+            if (
+              referenceAlt === null ||
+              Math.abs(elevationChange) >= config.filters.minElevationChange
+            ) {
+              if (elevationChange >= 0) gain += elevationChange;
+              else loss += -elevationChange;
+              referenceAlt = alt;
+            }
+          }
         }
       });
     });

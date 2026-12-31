@@ -12,6 +12,7 @@ interface Config {
   endDateTime: Date;
   filters: {
     minAccuracy: number | null;
+    minElevationChange: number;
   };
   ignorePingLocation: boolean;
   locale: string;
