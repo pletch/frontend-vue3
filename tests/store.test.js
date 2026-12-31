@@ -238,7 +238,13 @@ describe("mapGeoData", () => {
     });
 
     expect(store.mapGeoData.pois).toEqual([
-      { user: "alice", poi: "Home", coordinate: [4, 3] },
+      {
+        user: "alice",
+        poi: "Home",
+        coordinate: [4, 3],
+        track: store.locationHistory.alice.phone,
+        index: 1,
+      },
     ]);
   });
 

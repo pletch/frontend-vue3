@@ -106,7 +106,7 @@ import {
   getUnitSystem,
 } from "@/util";
 import * as bench from "@/bench";
-import type { Bounds, Coordinate, MapGeoData } from "@/geo";
+import type { Bounds, Coordinate, MapGeoData, PoiMarker } from "@/geo";
 import type { Component } from "vue";
 
 /** A glyph and colour describing a device's current motion activity. */
@@ -123,6 +123,7 @@ import { padBounds, containsBounds, cullPath, cullPoints } from "@/cull";
 import { createFog } from "@/fog";
 import type { Fog } from "@/fog";
 import { findNearestLocation } from "@/nearest";
+import { drawThumbnail, THUMBNAIL_PIXEL_RATIO } from "@/thumbnail";
 import LDeviceLocationPopup from "@/components/LDeviceLocationPopup.vue";
 import {
   PersonStandingIcon,
@@ -610,12 +611,18 @@ const getUserPointsGeoJSON = (): FeatureCollection => {
   return { type: "FeatureCollection", features };
 };
 
+/** Name a point of interest's thumbnail is registered with the map under. */
+const poiImageId = ({ track, index }: PoiMarker): string =>
+  `poi-image:${track.user}/${track.device}/${track.tst[index]}`;
+
 const getPoiGeoJSON = (): FeatureCollection => {
   bench.mark("geojson:poi");
   const cull = activeCull;
+  // The position in the list identifies the point when it is clicked.
   const features = locationStore.mapGeoData.pois
+    .map((poi, id) => ({ poi, id }))
     .filter(
-      (poi) =>
+      ({ poi }) =>
         !isHiddenUser(poi.user) &&
         (cull === null ||
           (poi.coordinate[0] >= cull.minLng &&
@@ -624,14 +631,64 @@ const getPoiGeoJSON = (): FeatureCollection => {
             poi.coordinate[1] <= cull.maxLat))
     )
     .map(
-      (poi): GeoJSON.Feature => ({
+      ({ poi, id }): GeoJSON.Feature => ({
         type: "Feature",
-        properties: { poi: poi.poi, color: locationStore.userColor(poi.user) },
+        properties: {
+          id,
+          poi: poi.poi,
+          color: locationStore.userColor(poi.user),
+          // Left out until it is drawn, as the map complains otherwise.
+          ...(map?.hasImage(poiImageId(poi)) && { image: poiImageId(poi) }),
+        },
         geometry: { type: "Point", coordinates: poi.coordinate },
       })
     );
   bench.measure("geojson:poi", features.length);
   return { type: "FeatureCollection", features };
+};
+
+// Images that could not be read, so that they are not tried again.
+const brokenPoiImages = new Set<string>();
+
+/**
+ * Draw the thumbnails of the points of interest that do not have one on the
+ * map yet, and remove those no longer needed.
+ */
+const updatePoiImages = async () => {
+  const currentMap = map;
+  if (!currentMap) return;
+  const missing: Promise<boolean>[] = [];
+  const needed = new Set<string>();
+  locationStore.mapGeoData.pois.forEach((poi) => {
+    const image = poi.track.images.get(poi.index)?.image;
+    const id = poiImageId(poi);
+    if (!image || needed.has(id)) return;
+    needed.add(id);
+    if (currentMap.hasImage(id) || brokenPoiImages.has(id)) return;
+    missing.push(
+      drawThumbnail(image, locationStore.userColor(poi.user)).then((drawn) => {
+        if (!drawn) {
+          brokenPoiImages.add(id);
+          return false;
+        }
+        // The map may have been removed, be changing its style, or have got
+        // the same image from another update in the meantime.
+        if (!map?.getSource("history-poi") || map.hasImage(id)) return false;
+        map.addImage(id, drawn, { pixelRatio: THUMBNAIL_PIXEL_RATIO });
+        return true;
+      })
+    );
+  });
+  currentMap.listImages().forEach((id) => {
+    if (id.startsWith("poi-image:") && !needed.has(id)) {
+      currentMap.removeImage(id);
+    }
+  });
+
+  const added = await Promise.all(missing);
+  if (!added.includes(true)) return;
+  const source = map?.getSource("history-poi") as GeoJSONSource | undefined;
+  source?.setData(getPoiGeoJSON());
 };
 
 /** Show the fog where nobody has been, or hide it if it is turned off. */
@@ -919,6 +976,14 @@ const initSourcesAndLayers = () => {
     },
   });
   map.addLayer({
+    id: "history-poi-image-layer",
+    type: "symbol",
+    source: "history-poi",
+    filter: ["has", "image"],
+    // Where thumbnails would overlap, only the circles below them are shown.
+    layout: { ...visible(layers.poi), "icon-image": ["get", "image"] },
+  });
+  map.addLayer({
     id: "history-poi-label-layer",
     type: "symbol",
     source: "history-poi",
@@ -927,7 +992,12 @@ const initSourcesAndLayers = () => {
       "text-field": ["get", "poi"],
       "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
       "text-size": 12,
-      "text-offset": [0, -1.5],
+      "text-offset": [
+        "case",
+        ["has", "image"],
+        ["literal", [0, -2.4]],
+        ["literal", [0, -1.5]],
+      ],
       "text-anchor": "bottom",
     },
     paint: {
@@ -974,6 +1044,7 @@ const updateGeoJSON = () => {
   setData("history-poi", "poi", getPoiGeoJSON);
   setData("accuracy-circles", "accuracyCircles", getAccuracyCirclesGeoJSON);
   bench.time("map:fog", updateFog);
+  updatePoiImages();
 
   const visibility = {
     "history-lines-layer": layers.line,
@@ -981,6 +1052,7 @@ const updateGeoJSON = () => {
     "history-heatmap-layer": layers.heatmap,
     "history-points-layer": layers.points,
     "history-poi-layer": layers.poi,
+    "history-poi-image-layer": layers.poi,
     "history-poi-label-layer": layers.poi,
     "accuracy-circles-layer": layers.last,
     "accuracy-circles-outline": layers.last,
@@ -1126,7 +1198,7 @@ const closeHistoryPopup = (): void => {
 };
 
 /**
- * Open the popup for a history point.
+ * Open the popup for a history point or a point of interest.
  *
  * Battery is not kept in the history, so its row is hidden, and the popup
  * looks up the address itself.
@@ -1149,6 +1221,9 @@ const openHistoryPopup = (
     battery: location.batt,
     batteryStatus: location.bs,
     speed: location.vel,
+    poi: location.poi,
+    image: location.image,
+    imageName: location.imagename,
   });
   popupVnode.appContext = instance.appContext;
   render(popupVnode, popupContainer);
@@ -1199,6 +1274,19 @@ const onHistoryPointClick = (e: MapLayerMouseEvent): void => {
   if (match && location) openHistoryPopup(location, match.coordinate);
 };
 
+/**
+ * Open the popup for the point of interest that was clicked.
+ *
+ * @param e Click on one of the layers showing them
+ */
+const onPoiClick = (e: MapLayerMouseEvent): void => {
+  const target = e.originalEvent.target;
+  if (target instanceof Element && target.closest(".maplibregl-marker")) return;
+  const poi = locationStore.mapGeoData.pois[e.features?.[0]?.properties.id];
+  const location = poi?.track.at(poi.index);
+  if (location) openHistoryPopup(location, poi.coordinate);
+};
+
 onMounted(async () => {
   if (!webglSupported) return;
 
@@ -1242,10 +1330,15 @@ onMounted(async () => {
 
   // Layer events only fire while the layer is visible and a circle is hit.
   map.on("click", "history-points-layer", onHistoryPointClick);
-  map.on("mousemove", "history-points-layer", (e) => {
+  // Registered later, so that a point of interest wins over the history point
+  // it also is.
+  const poiLayers = ["history-poi-layer", "history-poi-image-layer"];
+  map.on("click", poiLayers, onPoiClick);
+  const clickable = ["history-points-layer", ...poiLayers];
+  map.on("mousemove", clickable, (e) => {
     e.target.getCanvas().style.cursor = "pointer";
   });
-  map.on("mouseleave", "history-points-layer", (e) => {
+  map.on("mouseleave", clickable, (e) => {
     e.target.getCanvas().style.cursor = "";
   });
 
@@ -1334,6 +1427,7 @@ watch(() => locationStore.playbackPoint, renderPlaybackMarker);
 watch(
   () => [
     locationStore.layers.points,
+    locationStore.layers.poi,
     locationStore.historyReloadVersion,
     locationStore.minAccuracy,
     locationStore.maxSpeed,

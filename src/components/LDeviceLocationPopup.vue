@@ -5,6 +5,16 @@
     >
       {{ deviceName }}
     </div>
+    <figure v-if="poi" class="m-0 text-sm text-gray-700">
+      <img
+        v-if="image"
+        :src="imageDataUri(image)"
+        :alt="poi"
+        :title="imageName"
+        class="w-48 max-h-64 mb-2 rounded-md shadow-sm object-contain"
+      />
+      <figcaption class="font-semibold break-words">{{ poi }}</figcaption>
+    </figure>
     <div class="flex mt-2">
       <img
         v-if="face"
@@ -183,6 +193,7 @@ import {
 } from "lucide-vue-next";
 import { useLocationStore } from "@/store/location";
 import config from "@/config";
+import { imageDataUri } from "@/thumbnail";
 import { humanReadableAltitude, humanReadableSpeed } from "@/util";
 
 const locationStore = useLocationStore();
@@ -201,6 +212,19 @@ const props = defineProps({
     default: "",
   },
   face: {
+    type: String,
+    default: null,
+  },
+  poi: {
+    type: String,
+    default: null,
+  },
+  image: {
+    // Base64-encoded photo belonging to the point of interest.
+    type: String,
+    default: null,
+  },
+  imageName: {
     type: String,
     default: null,
   },

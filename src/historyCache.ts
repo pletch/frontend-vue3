@@ -18,6 +18,9 @@ import { getApiUrl } from "@/util";
 import moment from "moment";
 
 const DB_NAME = "owntracks-history";
+// Raised whenever `trim` keeps more fields, so that days stored without them are
+// fetched again.
+const DB_VERSION = 2;
 const STORE = "days";
 const DAY = 24 * 60 * 60;
 
@@ -73,11 +76,13 @@ async function open(): Promise<IDBDatabase | null> {
     indexedDB.deleteDatabase(DB_NAME);
     return null;
   }
-  const request = indexedDB.open(DB_NAME, 1);
+  const request = indexedDB.open(DB_NAME, DB_VERSION);
   request.onupgradeneeded = () => {
-    request.result
-      .createObjectStore(STORE, { keyPath: ["api", "user", "device", "day"] })
-      .createIndex("fetchedAt", "fetchedAt");
+    const db = request.result;
+    if (db.objectStoreNames.contains(STORE)) db.deleteObjectStore(STORE);
+    db.createObjectStore(STORE, {
+      keyPath: ["api", "user", "device", "day"],
+    }).createIndex("fetchedAt", "fetchedAt");
   };
   const db = await done(request);
   // Do not hold up another tab that removes the database.
@@ -114,9 +119,12 @@ function getDatabase(): Promise<IDBDatabase | null> {
 
 /** Keep only the fields the app reads from history; see `Track`. */
 function trim(location: OTLocation): OTLocation {
-  const { _type, tst, lat, lon, acc, alt, vel, motionactivities, poi } =
-    location;
-  return { _type, tst, lat, lon, acc, alt, vel, motionactivities, poi };
+  const { _type, tst, lat, lon, acc, alt, vel, motionactivities } = location;
+  const { poi, image, imagename } = location;
+  return {
+    ...{ _type, tst, lat, lon, acc, alt, vel, motionactivities },
+    ...(poi && { poi, image, imagename }),
+  };
 }
 
 /**

@@ -56,6 +56,13 @@ export type RawLocationHistory = Record<User, Record<Device, OTLocation[]>>;
 /** History as the app holds it, keyed by user then device. */
 export type TrackHistory = Record<User, Record<Device, Track>>;
 
+/** The photo sent with a point of interest. */
+export interface PoiImage {
+  /** Base64-encoded thumbnail. */
+  image: string;
+  imagename?: string;
+}
+
 /** A device's location history, stored column by column. */
 export class Track {
   user: User;
@@ -73,6 +80,7 @@ export class Track {
 
   /** Sparse, keyed by index into the columns. */
   poi: Map<number, string>;
+  images: Map<number, PoiImage>;
 
   /**
    * @param [user] Username this track belongs to
@@ -97,6 +105,7 @@ export class Track {
     // Points of interest are sparse, so they stay in a map keyed by index
     // rather than costing a slot per location.
     this.poi = new Map();
+    this.images = new Map();
   }
 
   /**
@@ -152,9 +161,7 @@ export class Track {
     this.alt[index] = location.alt ?? NaN;
     this.vel[index] = location.vel ?? NaN;
     this.activity[index] = internActivities(location.motionactivities);
-    if (location.poi) {
-      this.poi.set(index, location.poi);
-    }
+    this.setPoi(index, location);
 
     this.length = index + 1;
     return index;
@@ -174,11 +181,15 @@ export class Track {
     this.alt[index] = location.alt ?? NaN;
     this.vel[index] = location.vel ?? NaN;
     this.activity[index] = internActivities(location.motionactivities);
-    if (location.poi) {
-      this.poi.set(index, location.poi);
-    } else {
-      this.poi.delete(index);
-    }
+    this.setPoi(index, location);
+  }
+
+  /** Write the sparse fields of a location. */
+  private setPoi(index: number, { poi, image, imagename }: OTLocation): void {
+    if (poi) this.poi.set(index, poi);
+    else this.poi.delete(index);
+    if (poi && image) this.images.set(index, { image, imagename });
+    else this.images.delete(index);
   }
 
   /**
@@ -219,6 +230,7 @@ export class Track {
     if (activities) location.motionactivities = activities;
     const poi = this.poi.get(index);
     if (poi) location.poi = poi;
+    Object.assign(location, this.images.get(index));
 
     return location;
   }
@@ -271,13 +283,12 @@ export class Track {
     shift(this.activity);
 
     // Sparse point-of-interest keys move with their locations.
-    if (this.poi.size > 0) {
-      const moved = new Map<number, string>();
-      this.poi.forEach((value, key) => {
-        moved.set(key >= index ? key + 1 : key, value);
-      });
-      this.poi = moved;
-    }
+    const move = <T>(sparse: Map<number, T>): Map<number, T> =>
+      new Map(
+        [...sparse].map(([key, value]) => [key >= index ? key + 1 : key, value])
+      );
+    if (this.poi.size > 0) this.poi = move(this.poi);
+    if (this.images.size > 0) this.images = move(this.images);
 
     this.length += 1;
     this.set(index, location);

@@ -232,6 +232,10 @@ interface OTLocation {
   addr?: string;
   /** Point of interest name */
   poi?: string;
+  /** Base64-encoded thumbnail of a photo sent with a point of interest */
+  image?: string;
+  /** File name of that photo */
+  imagename?: string;
   /**
    * Trigger for the location report
    *

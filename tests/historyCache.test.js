@@ -187,6 +187,60 @@ describe("getCachedHistory", () => {
     expect(fetchHistory).toHaveBeenCalledTimes(1);
   });
 
+  test("keeps the photos of points of interest", async () => {
+    const page = await openPage();
+    const fetchHistory = recorder();
+    const photo = { poi: "Lunch", image: "/9j/4A==", imagename: "IMG_1" };
+    fetchHistory.mockResolvedValue([
+      { _type: "location", tst: june(1, 12), lat: 1, lon: 2, ...photo },
+    ]);
+    const get = () =>
+      page.getCachedHistory(
+        "alice",
+        "phone",
+        utc(june(1)),
+        utc(june(2)),
+        fetchHistory
+      );
+    await get();
+    expect(await get()).toMatchObject([photo]);
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+  });
+
+  test("starts over when upgrading from the first version", async () => {
+    // A day as stored before photos were kept.
+    await new Promise((resolve) => {
+      const request = indexedDB.open("owntracks-history", 1);
+      request.onupgradeneeded = () => {
+        const store = request.result.createObjectStore("days", {
+          keyPath: ["api", "user", "device", "day"],
+        });
+        store.createIndex("fetchedAt", "fetchedAt");
+        store.put({
+          api: "http://localhost:3000/",
+          user: "alice",
+          device: "phone",
+          day: june(1) / DAY,
+          fetchedAt: today,
+          locations: [],
+        });
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve(undefined);
+      };
+    });
+    const fetchHistory = recorder();
+    const tsts = await load(
+      await openPage(),
+      fetchHistory,
+      june(1),
+      june(1, 23)
+    );
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+    expect(tsts).toHaveLength(4);
+  });
+
   test("starts over after clearing", async () => {
     const page = await openPage();
     const fetchHistory = recorder();

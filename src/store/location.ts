@@ -558,7 +558,7 @@ export const useLocationStore = defineStore("location", () => {
 
     const poi = track.poi.get(index);
     if (poi) {
-      derived.pois.push({ user, poi, coordinate });
+      derived.pois.push({ user, poi, coordinate, track, index });
     }
 
     cursor.lastLatLng = { lat, lng: lon };

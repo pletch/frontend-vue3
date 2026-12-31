@@ -38,6 +38,7 @@ This fork introduces several major architectural improvements and features over 
     speed and regions
 - Location history (data points, line or both)
 - Location heatmap
+- Points of interest with photo thumbnails
 - Fog of war, showing only the places that have been visited
 - Quickly fit all shown objects on the map into view
 - Display data in a specific date and time range

@@ -52,6 +52,7 @@ Dates are in UTC.
 - Added a statistics panel charting altitude and speed over time for the selected device. Contributed by abernicht.
 - Dragging across the statistics graph zooms the displayed period to the selection, with a button to go back.
 - Added an accent color to Display settings, which replaces the configured `primaryColor` in that browser. Contributed by abernicht.
+- Points of interest sent with a photo now show it as a thumbnail on the map. Clicking any point of interest opens a popup with the full thumbnail and details. History stored in the browser is fetched again once to include the photos. Upstream owntracks/frontend#140.
 - Added a fog of war to Display settings, which covers the map except for the places visited in the selected period. The cleared radius is set by `map.fog.radius`. Upstream owntracks/frontend#141.
 - Added an outlier filter to Display settings (`filters.maxSpeed`). It leaves out locations that jump away at an impossible speed and come back, however accurate they claim to be. Upstream owntracks/frontend#34.
 - Fetched location history is now kept in the browser (`api.cache`), so changing the date range or selection only requests days that were not loaded before. The last 7 days are always requested, and "Clear stored history" in Display settings starts over. Upstream owntracks/frontend#163.
