@@ -43,15 +43,35 @@ This fork introduces several major architectural improvements and features over 
 - Quickly fit all shown objects on the map into view
 - Display data in a specific date and time range
 - Filter by user or specific device
+- Filter out inaccurate locations, optionally with a looser limit when zoomed out
+- Filter out outliers, i.e. locations that jump away faster than possible and come back
 - Route playback animation with dynamic activity states and velocity tracking
 - High-performance native WebGL hardware acceleration via MapLibre GL JS
 - Automatic live WebSocket location injection for real-time tracking without API reloads
 - Calculation of distance travelled
 - Cities and countries visited, if the recorder has [reverse geocoding](https://github.com/owntracks/recorder#reverse-geo) set up
-- "When was I last here?" for any place on the map, by right-clicking it or holding a finger on it. Requires a recorder with the `visits` API, such as [this fork](https://github.com/pletch/recorder); it is hidden otherwise
+- "When was I last here?" for any place on the map, by right-clicking it or holding a finger on it. Requires a [fork of the recorder](#which-recorder-to-use)
 - Fetched location history is kept in the browser, so older days load without another request
 - Export of the location history as JSON, GPX, GeoJSON or CSV
 - Highly customisable
+
+## Which recorder to use
+
+The frontend works with the standard [OwnTracks Recorder](https://github.com/owntracks/recorder).
+Together with [this fork of it](https://github.com/pletch/recorder), there is a little more:
+
+|                                               | Standard recorder | Fork        |
+| --------------------------------------------- | ----------------- | ----------- |
+| "When was I last here?"                       | No                | Yes         |
+| Time received, in the popup of a device       | Android only      | All devices |
+| Loading history stored without its time zone¹ | Slow              | Fast        |
+| Everything else                               | Yes               | Yes         |
+
+¹ Recorders before version 1.0.2 did not store the time zone of a location, so it is looked up each
+time the location is read.
+
+The frontend finds out by itself what the recorder can do, and hides what it cannot. The fork has to
+be [built from source](https://github.com/pletch/recorder#building-from-source).
 
 ## Installation
 
