@@ -15,10 +15,13 @@ ENV LISTEN_PORT=80 \
 COPY ./docker/nginx.tmpl /etc/nginx/nginx.tmpl
 COPY --from=build /usr/src/app/dist /usr/share/nginx/html
 EXPOSE 80
+# The base image's nginx user, as a number so that Kubernetes can tell it is not
+# root. Any other user works too, as only /tmp is written to.
+USER 101
 CMD /bin/sh -c " \
   envsubst '\${SERVER_HOST} \${SERVER_PORT} \${LISTEN_PORT}' \
   < /etc/nginx/nginx.tmpl \
-  > /etc/nginx/nginx.conf \
-  && nginx -g 'daemon off;' \
-  || ( env; cat /etc/nginx/nginx.conf ) \
+  > /tmp/nginx.conf \
+  && nginx -c /tmp/nginx.conf -g 'daemon off;' \
+  || ( env; cat /tmp/nginx.conf ) \
   "

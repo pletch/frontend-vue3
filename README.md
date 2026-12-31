@@ -59,6 +59,25 @@ This fork introduces several major architectural improvements and features over 
 - Run `npm run build` to compile and minify for production
 - Copy the content of the `dist/` directory to your webroot
 
+### Docker
+
+Build the image yourself from the repository root, then run it:
+
+```console
+$ docker build -t owntracks-frontend -f docker/Dockerfile .
+$ docker run -d -p 8080:80 -e SERVER_HOST=otrecorder -e SERVER_PORT=8083 owntracks-frontend
+```
+
+`SERVER_HOST` and `SERVER_PORT` are where the container can reach the OwnTracks Recorder. To
+configure the frontend, mount your `config.js` at `/usr/share/nginx/html/config/config.js`.
+
+The container does not run as root. It uses user ID 101 unless you choose another with `--user`,
+which needs to be able to read a mounted `config.js`. Only `/tmp` is written to, so `--read-only`
+works together with `--tmpfs /tmp`.
+
+If nginx reports `bind() to 0.0.0.0:80 failed (13: Permission denied)`, your container runtime does
+not let other users than root listen on port 80. Set `LISTEN_PORT=8080` and publish that port instead.
+
 ## Configuration
 
 It's possible to get started without any configuration change whatsoever, assuming your
