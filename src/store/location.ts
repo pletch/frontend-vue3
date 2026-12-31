@@ -13,6 +13,7 @@ import {
 } from "@/util";
 import * as bench from "@/bench";
 import { buildDateSlices, mergeHistorySlice } from "@/history";
+import { clearHistoryCache } from "@/historyCache";
 import { Track, tracksFromHistory } from "@/track";
 import type { RawLocationHistory, TrackHistory } from "@/track";
 import type {
@@ -656,6 +657,16 @@ export const useLocationStore = defineStore("location", () => {
     }
   }
 
+  /** Fetch the shown history again instead of using the stored copy. */
+  async function reloadWithoutCache() {
+    try {
+      await clearHistoryCache();
+    } catch (error) {
+      log("STORE", error, LOG_ERROR);
+    }
+    await reloadData();
+  }
+
   /** Clear the current error and try loading everything again. */
   async function retryLoadData() {
     loadError.value = null;
@@ -808,7 +819,8 @@ export const useLocationStore = defineStore("location", () => {
     if (requestAbortController.value) {
       requestAbortController.value.abort();
     }
-    requestAbortController.value = new AbortController();
+    const controller = new AbortController();
+    requestAbortController.value = controller;
 
     const sliceConfig = config.api.historySlice || {};
     const slices = sliceConfig.enabled
@@ -853,7 +865,7 @@ export const useLocationStore = defineStore("location", () => {
       };
     };
 
-    const options = { signal: requestAbortController.value.signal };
+    const options = { signal: controller.signal };
 
     try {
       if (slices.length === 1) {
@@ -869,6 +881,8 @@ export const useLocationStore = defineStore("location", () => {
             ),
           getLocationHistoryCount
         );
+        // Cached history arrives without a request that could be aborted.
+        controller.signal.throwIfAborted();
         bench.time("store:assignLocationHistory", () => {
           setLocationHistory(history);
         });
@@ -892,6 +906,7 @@ export const useLocationStore = defineStore("location", () => {
               ),
             getLocationHistoryCount
           );
+          controller.signal.throwIfAborted();
           const added = appendHistorySlice(partial);
           completed += 1;
 
@@ -919,8 +934,11 @@ export const useLocationStore = defineStore("location", () => {
         loadError.value = error.message || String(error);
       }
     } finally {
-      requestAbortController.value = null;
-      isLoading.value = false;
+      // Leave these alone when a newer load has already taken over.
+      if (requestAbortController.value === controller) {
+        requestAbortController.value = null;
+        isLoading.value = false;
+      }
     }
   }
 
@@ -1111,6 +1129,7 @@ export const useLocationStore = defineStore("location", () => {
     populateStateFromQuery,
     loadData,
     reloadData,
+    reloadWithoutCache,
     retryLoadData,
     connectWebsocket,
     getUsers,

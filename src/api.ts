@@ -1,4 +1,5 @@
 import config from "@/config";
+import { getCachedHistory } from "@/historyCache";
 import { log, LOG_WARNING, LOG_ERROR } from "@/logging";
 import { getApiUrl } from "@/util";
 import type { RawLocationHistory } from "@/track";
@@ -389,7 +390,7 @@ export async function getLocationExport(
 }
 
 /**
- * Get the location history of multiple devices.
+ * Get the location history of multiple devices, from the cache where possible.
  *
  * @param {{User: Device[]}} devices
  *   Devices of which the history should be fetched
@@ -412,13 +413,20 @@ export async function getLocationHistory(
       locationHistory[user] = {};
       await Promise.all(
         devices[user].map(async (device) => {
-          locationHistory[user][device] = await getUserDeviceLocationHistory(
+          locationHistory[user][device] = await getCachedHistory(
             user,
             device,
             start,
             end,
-            fetchOptions,
-            onProgress
+            (from, to) =>
+              getUserDeviceLocationHistory(
+                user,
+                device,
+                from,
+                to,
+                fetchOptions,
+                onProgress
+              )
           );
         })
       );

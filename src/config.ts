@@ -18,6 +18,12 @@ const DEFAULT_CONFIG: Config = {
       days: 7,
       maxSlices: 32,
     },
+    // Keep fetched history in the browser. Both ages are in days.
+    cache: {
+      enabled: true,
+      minAge: 7,
+      maxAge: 30,
+    },
   },
   endDateTime,
   filters: {
