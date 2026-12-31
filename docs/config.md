@@ -37,9 +37,12 @@ window.owntracks.config = {};
 - `map`
   - [`circle`](#mapcircle)
   - [`circleMarker`](#mapcirclemarker)
+  - `fog`
+    - [`radius`](#mapfogradius)
   - `heatmap`
     - [`radius`](#mapheatmapradius)
   - `layers`
+    - [`fog`](#maplayersfog)
     - [`heatmap`](#maplayersheatmap)
     - [`last`](#maplayerslast)
     - [`line`](#maplayersline)
@@ -272,12 +275,28 @@ stay readable. The colour comes from the per-user palette.
   }
   ```
 
+### `map.fog.radius`
+
+Radius in meters around the location history that the fog of war is cleared in. When zoomed out, a
+wider area is cleared so that the track stays visible.
+
+- Type: [`Number`]
+- Default: `200`
+
 ### `map.heatmap.radius`
 
 Heatmap point radius.
 
 - Type: [`Number`]
 - Default: `25`
+
+### `map.layers.fog`
+
+Initial visibility of the fog of war, which covers the map except for the places visited in the
+selected period.
+
+- Type: [`Boolean`]
+- Default: `false`
 
 ### `map.layers.heatmap`
 

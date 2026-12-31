@@ -120,6 +120,8 @@ type FeatureCollection = GeoJSON.FeatureCollection;
 import { toleranceForZoom } from "@/simplify";
 import { createSampler } from "@/sampler";
 import { padBounds, containsBounds, cullPath, cullPoints } from "@/cull";
+import { createFog } from "@/fog";
+import type { Fog } from "@/fog";
 import { findNearestLocation } from "@/nearest";
 import LDeviceLocationPopup from "@/components/LDeviceLocationPopup.vue";
 import {
@@ -133,6 +135,7 @@ import {
 
 const mapContainer = ref<HTMLElement | null>(null);
 let map: MapLibreMap | null = null;
+let fog: Fog | null = null;
 const locationStore = useLocationStore();
 
 const SOFTWARE_RENDERERS = ["swiftshader", "llvmpipe", "software"];
@@ -631,6 +634,32 @@ const getPoiGeoJSON = (): FeatureCollection => {
   return { type: "FeatureCollection", features };
 };
 
+/** Show the fog where nobody has been, or hide it if it is turned off. */
+const updateFog = () => {
+  if (!locationStore.layers.fog) {
+    fog?.hide();
+    return;
+  }
+  const cull = activeCull;
+  const paths: Coordinate[][] = [];
+  const { segments, pointsByUser } = sampledData();
+  segments.forEach(({ user, coordinates }) => {
+    if (isHiddenUser(user)) return;
+    paths.push(...(cull ? cullPath(coordinates, cull) : [coordinates]));
+  });
+  // Points clear the fog on their own as well, since not all are on a line.
+  pointsByUser.forEach((points, user) => {
+    if (isHiddenUser(user)) return;
+    const drawn = cull ? cullPoints(points, cull) : points;
+    drawn.forEach((point) => paths.push([point]));
+  });
+  fog?.show(paths, {
+    // Dark fog would not show on the dark map.
+    color: isDark.value ? "rgb(100 116 139 / 0.5)" : "rgb(31 41 55 / 0.65)",
+    radius: config.map.fog.radius,
+  });
+};
+
 const createGeoJSONCircle = (
   center: Coordinate,
   radiusInMeters: number,
@@ -944,6 +973,7 @@ const updateGeoJSON = () => {
   setData("history-points", "points", getUserPointsGeoJSON);
   setData("history-poi", "poi", getPoiGeoJSON);
   setData("accuracy-circles", "accuracyCircles", getAccuracyCirclesGeoJSON);
+  bench.time("map:fog", updateFog);
 
   const visibility = {
     "history-lines-layer": layers.line,
@@ -1017,7 +1047,11 @@ const fitView = () => {
       : locationStore.mapGeoData.bounds;
 
   if (
-    (layers.line || layers.points || layers.poi || layers.heatmap) &&
+    (layers.line ||
+      layers.points ||
+      layers.poi ||
+      layers.heatmap ||
+      layers.fog) &&
     bounds !== null
   ) {
     map.fitBounds(
@@ -1189,6 +1223,7 @@ onMounted(async () => {
   }
 
   syncScaleControls();
+  fog = createFog(map);
 
   if (bench.isEnabled()) {
     // The benchmark runner needs to wait for the style before measuring.

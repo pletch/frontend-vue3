@@ -40,12 +40,16 @@ const DEFAULT_CONFIG: Config = {
     circleMarker: {
       radius: 4,
     },
+    fog: {
+      radius: 200,
+    },
     heatmap: {
       radius: 25,
     },
     blockSoftwareWebGL: false,
     directionArrows: true,
     layers: {
+      fog: false,
       heatmap: false,
       last: true,
       line: true,
