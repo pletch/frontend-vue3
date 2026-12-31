@@ -530,6 +530,7 @@ const layerSettingsOptions: { layer: LayerName; label: string }[] = [
   { layer: "points", label: "layers.points" },
   { layer: "heatmap", label: "layers.heatmap" },
   { layer: "poi", label: "layers.poi" },
+  { layer: "fog", label: "layers.fog" },
   { layer: "hideStale", label: "Hide stale users (> 2 days)" },
 ];
 

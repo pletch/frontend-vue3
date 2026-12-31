@@ -29,12 +29,16 @@ interface Config {
     circleMarker: {
       radius: number;
     };
+    fog: {
+      radius: number;
+    };
     heatmap: {
       radius: number;
     };
     blockSoftwareWebGL: boolean;
     directionArrows: boolean;
     layers: {
+      fog: boolean;
       heatmap: boolean;
       last: boolean;
       line: boolean;
@@ -113,6 +117,7 @@ interface State {
   selectedDevice: Device | null;
   units: "metric" | "imperial" | null;
   layers: {
+    fog: boolean;
     heatmap: boolean;
     last: boolean;
     line: boolean;

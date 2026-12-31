@@ -60,6 +60,7 @@
   "layers.points": "Show location history (points)",
   "layers.heatmap": "Show location heatmap",
   "layers.poi": "Show points of interest",
+  "layers.fog": "Show fog of war",
   "WebGL required": "WebGL required",
   "This browser does not appear to support WebGL.": "This browser does not appear to support WebGL.",
   "How to fix this": "How to fix this",

@@ -61,6 +61,7 @@ export type LayerName = keyof Layers;
 
 /** The visible map layers, persisted to local storage. */
 interface Layers {
+  fog: boolean;
   heatmap: boolean;
   last: boolean;
   line: boolean;
