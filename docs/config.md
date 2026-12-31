@@ -29,6 +29,7 @@ window.owntracks.config = {};
   - [`fetchOptions`](#apifetchoptions)
 - [`endDateTime`](#enddatetime)
 - `filters`
+  - [`maxSpeed`](#filtersmaxspeed)
   - [`minAccuracy`](#filtersminaccuracy)
   - [`minElevationChange`](#filtersminelevationchange)
 - [`ignorePingLocation`](#ignorepinglocation)
@@ -124,6 +125,35 @@ Initial end date and time (browser timezone) for fetched data.
   // Data will be fetched up to 1970-01-01
   window.owntracks.config = {
     endDateTime: new Date(1970, 1, 1),
+  };
+  ```
+
+### `filters.maxSpeed`
+
+Speed in km/h above which a jump in the location history is not believed. Locations reached faster
+than this are left out of the map and the travelled distance if the track then comes back to where it
+was before, which is typical of wrong positions derived from Wi-Fi networks. Unlike
+[`filters.minAccuracy`](#filtersminaccuracy), this also catches wrong locations that report a good
+accuracy.
+
+A jump the track does not come back from within 10 locations is taken to be real. A wrong location at
+the very start or end of the shown period cannot be recognized. Route playback and the statistics graph
+still include every location.
+
+Choose a value above the fastest you travel: around `1200` is safe if you fly, and `300` catches more if
+you only drive.
+
+Like `filters.minAccuracy`, this is the starting value for a slider in "Display settings".
+
+- Type: [`Number`] or `null`
+- Default: `null`
+- Example:
+  ```js
+  // Don't believe jumps at more than 300 km/h
+  window.owntracks.config = {
+    filters: {
+      maxSpeed: 300,
+    },
   };
   ```
 

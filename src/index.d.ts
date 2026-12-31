@@ -16,6 +16,7 @@ interface Config {
   };
   endDateTime: Date;
   filters: {
+    maxSpeed: number | null;
     minAccuracy: number | null;
     minElevationChange: number;
   };

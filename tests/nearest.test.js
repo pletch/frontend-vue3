@@ -16,7 +16,7 @@ const find = (history, options = {}) =>
     click: [0, 0],
     tolerance: 5,
     project,
-    minAccuracy: null,
+    isFiltered: () => false,
     isHidden: () => false,
     ...options,
   });
@@ -53,11 +53,13 @@ describe("findNearestLocation", () => {
     expect(match?.index).toBe(1);
   });
 
-  test("skips locations the accuracy filter drops, keeps unreported", () => {
+  test("skips locations the filters leave out", () => {
     const history = {
       alice: { phone: [at(1, 0.2, 0), at(2, 0, 0, { acc: 100 })] },
     };
-    expect(find(history, { minAccuracy: 50 })?.index).toBe(0);
+    expect(
+      find(history, { isFiltered: (track, i) => track.acc[i] > 50 })?.index
+    ).toBe(0);
     expect(find(history)?.index).toBe(1);
   });
 

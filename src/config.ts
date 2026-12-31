@@ -27,6 +27,7 @@ const DEFAULT_CONFIG: Config = {
   },
   endDateTime,
   filters: {
+    maxSpeed: null,
     minAccuracy: null,
     minElevationChange: 5,
   },

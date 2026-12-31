@@ -31,8 +31,8 @@ export interface NearestOptions {
   tolerance: number;
   /** Converts a coordinate to its position on screen. */
   project: (coordinate: Coordinate) => ScreenPoint;
-  /** Accuracy filter in effect, or null when off. */
-  minAccuracy: number | null;
+  /** Whether the filters leave a location off the map. */
+  isFiltered: (track: Track, index: number) => boolean;
   /** Whether a user's points are left off the map. */
   isHidden: (user: User) => boolean;
 }
@@ -50,7 +50,7 @@ export interface NearestOptions {
  */
 export function findNearestLocation(
   history: TrackHistory,
-  { click, tolerance, project, minAccuracy, isHidden }: NearestOptions
+  { click, tolerance, project, isFiltered, isHidden }: NearestOptions
 ): NearestMatch | null {
   const origin = project(click);
   let best: NearestMatch | null = null;
@@ -61,9 +61,7 @@ export function findNearestLocation(
     if (isHidden(user)) continue;
     for (const track of Object.values(history[user])) {
       for (let i = 0; i < track.length; i++) {
-        // An unreported accuracy is NaN, which never compares greater, so
-        // those locations are kept just as they are on the map.
-        if (minAccuracy !== null && track.acc[i] > minAccuracy) continue;
+        if (isFiltered(track, i)) continue;
         // Tracks crossing the antimeridian are drawn past 180 degrees, and
         // the map repeats, so compare in the turn that was clicked.
         const coordinate: Coordinate = [

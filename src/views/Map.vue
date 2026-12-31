@@ -1158,7 +1158,7 @@ const onHistoryPointClick = (e: MapLayerMouseEvent): void => {
     tolerance:
       historyPointRadius(currentMap.getZoom()) + HISTORY_POINT_CLICK_PADDING,
     project: (coordinate) => currentMap.project(coordinate),
-    minAccuracy: locationStore.minAccuracy,
+    isFiltered: locationStore.isFiltered,
     isHidden: isHiddenUser,
   });
   const location = match?.track.at(match.index);
@@ -1301,6 +1301,7 @@ watch(
     locationStore.layers.points,
     locationStore.historyReloadVersion,
     locationStore.minAccuracy,
+    locationStore.maxSpeed,
   ],
   closeHistoryPopup
 );

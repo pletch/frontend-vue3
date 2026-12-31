@@ -52,6 +52,7 @@ Dates are in UTC.
 - Added a statistics panel charting altitude and speed over time for the selected device. Contributed by abernicht.
 - Dragging across the statistics graph zooms the displayed period to the selection, with a button to go back.
 - Added an accent color to Display settings, which replaces the configured `primaryColor` in that browser. Contributed by abernicht.
+- Added an outlier filter to Display settings (`filters.maxSpeed`). It leaves out locations that jump away at an impossible speed and come back, however accurate they claim to be. Upstream owntracks/frontend#34.
 - Fetched location history is now kept in the browser (`api.cache`), so changing the date range or selection only requests days that were not loaded before. The last 7 days are always requested, and "Clear stored history" in Display settings starts over. Upstream owntracks/frontend#163.
 - The Docker container no longer runs as root, and can be run as any user (`--user`) and with a read-only file system. Upstream owntracks/frontend#158.
 - Added an export menu that downloads the shown location history as JSON, GPX, GeoJSON or CSV, one file per device. The files come straight from the recorder, so they hold every recorded field. Upstream owntracks/frontend#165.
