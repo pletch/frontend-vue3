@@ -69,24 +69,21 @@ function fetchApi(
 }
 
 /**
- * Fetch an API resource and decode it as JSON.
+ * Fetch an API resource and check that the recorder answered successfully.
  *
- * Network failures, error statuses and malformed payloads are all surfaced as
- * an `ApiError`. Aborts are re-thrown unchanged so that callers can recognise
- * them by `error.name`.
+ * Network failures and error statuses are surfaced as an `ApiError`. Aborts
+ * are re-thrown unchanged so that callers can recognise them by `error.name`.
  *
  * @param path API resource path
  * @param [params] Query parameters
  * @param [fetchOptions] fetch() options
- * @param [onProgress] Called as bytes arrive
- * @returns Decoded JSON body
+ * @returns Successful response, with its body still to be read
  */
-async function fetchJson(
+async function fetchOk(
   path: string,
   params: Record<string, string> = {},
-  fetchOptions: RequestInit = {},
-  onProgress?: ProgressCallback
-): Promise<any> {
+  fetchOptions: RequestInit = {}
+): Promise<Response> {
   const url = getApiUrl(path).href;
   let response;
 
@@ -112,6 +109,31 @@ async function fetchJson(
       { url, status: response.status }
     );
   }
+
+  return response;
+}
+
+/**
+ * Fetch an API resource and decode it as JSON.
+ *
+ * Network failures, error statuses and malformed payloads are all surfaced as
+ * an `ApiError`. Aborts are re-thrown unchanged so that callers can recognise
+ * them by `error.name`.
+ *
+ * @param path API resource path
+ * @param [params] Query parameters
+ * @param [fetchOptions] fetch() options
+ * @param [onProgress] Called as bytes arrive
+ * @returns Decoded JSON body
+ */
+async function fetchJson(
+  path: string,
+  params: Record<string, string> = {},
+  fetchOptions: RequestInit = {},
+  onProgress?: ProgressCallback
+): Promise<any> {
+  const url = getApiUrl(path).href;
+  const response = await fetchOk(path, params, fetchOptions);
 
   try {
     return onProgress
@@ -322,6 +344,48 @@ export async function getUserDeviceLocationHistory(
       `${user}/${device} from ${start} - ${end}`
   );
   return userDeviceLocationHistory;
+}
+
+/** File formats the recorder can produce. */
+export type ExportFormat = "json" | "geojson" | "gpx" | "csv";
+
+/**
+ * Get the location history of a specific user/device as a file.
+ *
+ * The recorder does the conversion, so the contents are passed on untouched
+ * and include fields this application does not know about.
+ *
+ * @param user Username
+ * @param device Device name
+ * @param start Start date and time in UTC
+ * @param end End date and time in UTC
+ * @param format File format
+ * @returns File contents
+ */
+export async function getLocationExport(
+  user: User,
+  device: Device,
+  start: string,
+  end: string,
+  format: ExportFormat
+): Promise<Blob> {
+  const path = "/api/0/locations";
+  const response = await fetchOk(path, {
+    from: start,
+    to: end,
+    user,
+    device,
+    format,
+  });
+  try {
+    return await response.blob();
+  } catch (cause) {
+    log("HTTP", cause, LOG_ERROR);
+    throw new ApiError("The download from the OwnTracks recorder failed.", {
+      url: getApiUrl(path).href,
+      cause,
+    });
+  }
 }
 
 /**

@@ -107,5 +107,11 @@
   "Gray": "Gray",
   "Reset zoom": "Reset zoom",
   "Drag across the graph to zoom in": "Drag across the graph to zoom in",
-  "Header at bottom": "Header at bottom"
+  "Header at bottom": "Header at bottom",
+  "Export": "Export",
+  "Download the location history": "Download the location history",
+  "Exporting…": "Exporting…",
+  "Export failed: {error}": "Export failed: {error}",
+  "No location history to export": "No location history to export",
+  "export.hint": "One file per device for the shown period, as stored by the recorder. The accuracy filter is not applied."
 }

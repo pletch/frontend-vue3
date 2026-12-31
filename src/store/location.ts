@@ -535,6 +535,21 @@ export const useLocationStore = defineStore("location", () => {
     return { track, length: track ? track.length : 0 };
   });
 
+  // Devices whose history is on the map, for exporting what is shown.
+  const shownDevices = computed(() =>
+    Object.entries(locationHistory.value).flatMap(([user, byDevice]) =>
+      isUserSelected(user) && !staleFilteredUsers.value.has(user)
+        ? Object.keys(byDevice)
+            .filter(
+              (device) =>
+                byDevice[device].length > 0 &&
+                (!selectedDevice.value || selectedDevice.value === device)
+            )
+            .map((device) => ({ user, device }))
+        : []
+    )
+  );
+
   // Actions
   /**
    * Replace the whole history from a raw API response.
@@ -1068,6 +1083,7 @@ export const useLocationStore = defineStore("location", () => {
     locationHistory,
     historyReloadVersion,
     selectedDeviceHistory,
+    shownDevices,
     userColor,
     selectedUser,
     selectedUsers,
