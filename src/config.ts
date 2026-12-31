@@ -22,6 +22,7 @@ const DEFAULT_CONFIG: Config = {
   endDateTime,
   filters: {
     minAccuracy: null,
+    minElevationChange: 5,
   },
   ignorePingLocation: true,
   locale: "en-US",

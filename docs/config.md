@@ -29,6 +29,7 @@ window.owntracks.config = {};
 - [`endDateTime`](#enddatetime)
 - `filters`
   - [`minAccuracy`](#filtersminaccuracy)
+  - [`minElevationChange`](#filtersminelevationchange)
 - [`ignorePingLocation`](#ignorepinglocation)
 - [`locale`](#locale)
 - `map`
@@ -147,6 +148,30 @@ so it costs no request.
   window.owntracks.config = {
     filters: {
       minAccuracy: 100,
+    },
+  };
+  ```
+
+### `filters.minElevationChange`
+
+Minimum change in altitude, in meters, before it counts towards the elevation gain / loss.
+
+GPS altitude wanders by several meters even when standing still, and without a threshold every one of
+those changes adds to the totals. Changes are measured from the last altitude that was counted, so a
+slow climb is still included once it adds up to this much. The totals can fall short by up to this
+amount for each climb or descent.
+
+Lower it to `2` or `3` for devices with a good barometer, or set it to `0` to count every change. The
+altitude graph always shows the recorded values.
+
+- Type: [`Number`]
+- Default: `5`
+- Example:
+  ```js
+  // Count smaller climbs, for a device with a barometer
+  window.owntracks.config = {
+    filters: {
+      minElevationChange: 3,
     },
   };
   ```
@@ -542,7 +567,8 @@ header bar. `maxPointDistance` is being takein into account, if a distance betwe
 subsequent points is greater than `maxPointDistance`, it will not contibute to the
 calculated travelled distance.
 
-This also includes a calculation of elevation gain / loss.
+This also includes a calculation of elevation gain / loss, which ignores changes smaller than
+[`filters.minElevationChange`](#filtersminelevationchange).
 
 - Type: [`Boolean`]
 - Default: `true`
