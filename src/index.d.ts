@@ -231,6 +231,10 @@ interface OTLocation {
   motionactivities?: string[];
   /** Reverse geocoded address */
   addr?: string;
+  /** Country code, from reverse geocoding */
+  cc?: string;
+  /** City, from reverse geocoding */
+  locality?: string;
   /** Point of interest name */
   poi?: string;
   /** Base64-encoded thumbnail of a photo sent with a point of interest */

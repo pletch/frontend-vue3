@@ -147,12 +147,14 @@
         {{ $t("Drag across the graph to zoom in") }}
       </div>
     </template>
+    <PlacesSummary />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { useResizeObserver } from "@vueuse/core";
+import PlacesSummary from "@/components/PlacesSummary.vue";
 import { useLocationStore } from "@/store/location";
 import { nearestIndex, selectedRange, summarize } from "@/stats";
 import type { StatsSeries } from "@/stats";

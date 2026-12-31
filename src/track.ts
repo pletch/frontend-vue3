@@ -12,40 +12,54 @@
  * a time and can be materialised on demand with `at()`.
  */
 
-// Motion activities come from a small fixed vocabulary, so they are interned
-// once and stored as an index rather than an array of strings per location.
-const activityVocabulary: string[] = [""];
-const activityIndex = new Map<string, number>([["", 0]]);
+/**
+ * Strings that repeat a lot, stored once and referred to by number.
+ *
+ * Number 0 stands for the empty string.
+ */
+class Vocabulary {
+  private readonly entries: string[] = [""];
+  private readonly numbers = new Map<string, number>([["", 0]]);
+
+  /** Get the number of a string, adding it if it is new. */
+  intern(entry: string): number {
+    let number = this.numbers.get(entry);
+    if (number === undefined) {
+      number = this.entries.length;
+      this.entries.push(entry);
+      this.numbers.set(entry, number);
+    }
+    return number;
+  }
+
+  /** Get the string behind a number. */
+  read(number: number): string {
+    return this.entries[number];
+  }
+}
+
+const activities = new Vocabulary();
+// Country code and city, separated by a tab.
+const places = new Vocabulary();
 
 /**
- * Intern a location's motion activities as a single dictionary index.
+ * Intern a location's motion activities.
  *
- * @param activities Motion activities
- * @returns Index into the vocabulary
+ * @param list Motion activities
+ * @returns Number to store
  */
-function internActivities(activities: string[] | undefined): number {
-  if (!Array.isArray(activities) || activities.length === 0) {
-    return 0;
-  }
-  const key = activities.join(",");
-  let index = activityIndex.get(key);
-  if (index === undefined) {
-    index = activityVocabulary.length;
-    activityVocabulary.push(key);
-    activityIndex.set(key, index);
-  }
-  return index;
+function internActivities(list: string[] | undefined): number {
+  return Array.isArray(list) ? activities.intern(list.join(",")) : 0;
 }
 
 /**
- * Read back interned motion activities.
+ * Intern the country and city of a location.
  *
- * @param index Vocabulary index
- * @returns Motion activities, or undefined if none
+ * @param location Location, with or without an address
+ * @returns Number to store
  */
-function readActivities(index: number): string[] | undefined {
-  const key = activityVocabulary[index];
-  return key ? key.split(",") : undefined;
+function internPlace({ cc, locality }: OTLocation): number {
+  return cc ? places.intern(`${cc.toUpperCase()}\t${locality ?? ""}`) : 0;
 }
 
 const INITIAL_CAPACITY = 64;
@@ -77,6 +91,8 @@ export class Track {
   alt: Float32Array;
   vel: Float32Array;
   activity: Uint16Array;
+  /** Country and city, 0 when unknown; see `placeAt`. */
+  place: Uint32Array;
 
   /** Sparse, keyed by index into the columns. */
   poi: Map<number, string>;
@@ -101,6 +117,7 @@ export class Track {
     this.alt = new Float32Array(0);
     this.vel = new Float32Array(0);
     this.activity = new Uint16Array(0);
+    this.place = new Uint32Array(0);
 
     // Points of interest are sparse, so they stay in a map keyed by index
     // rather than costing a slot per location.
@@ -125,7 +142,7 @@ export class Track {
       capacity *= 2;
     }
 
-    const grow = <T extends Float64Array | Float32Array | Uint16Array>(
+    const grow = <T extends Float64Array | Float32Array | Uint16Array | Uint32Array>(
       column: T,
       Type: { new (length: number): T }
     ): T => {
@@ -140,6 +157,7 @@ export class Track {
     this.alt = grow(this.alt, Float32Array);
     this.vel = grow(this.vel, Float32Array);
     this.activity = grow(this.activity, Uint16Array);
+    this.place = grow(this.place, Uint32Array);
     this.capacity = capacity;
   }
 
@@ -161,6 +179,7 @@ export class Track {
     this.alt[index] = location.alt ?? NaN;
     this.vel[index] = location.vel ?? NaN;
     this.activity[index] = internActivities(location.motionactivities);
+    this.place[index] = internPlace(location);
     this.setPoi(index, location);
 
     this.length = index + 1;
@@ -181,6 +200,7 @@ export class Track {
     this.alt[index] = location.alt ?? NaN;
     this.vel[index] = location.vel ?? NaN;
     this.activity[index] = internActivities(location.motionactivities);
+    this.place[index] = internPlace(location);
     this.setPoi(index, location);
   }
 
@@ -226,13 +246,24 @@ export class Track {
     if (!Number.isNaN(this.alt[index])) location.alt = this.alt[index];
     if (!Number.isNaN(this.vel[index])) location.vel = this.vel[index];
 
-    const activities = readActivities(this.activity[index]);
-    if (activities) location.motionactivities = activities;
+    const activity = activities.read(this.activity[index]);
+    if (activity) location.motionactivities = activity.split(",");
     const poi = this.poi.get(index);
     if (poi) location.poi = poi;
     Object.assign(location, this.images.get(index));
 
     return location;
+  }
+
+  /**
+   * Get the country and city of a location.
+   *
+   * @param index Index to read
+   * @returns Country code and city, each empty when unknown
+   */
+  placeAt(index: number): { code: string; city: string } {
+    const [code, city = ""] = places.read(this.place[index]).split("\t");
+    return { code, city };
   }
 
   /**
@@ -281,6 +312,7 @@ export class Track {
     shift(this.alt);
     shift(this.vel);
     shift(this.activity);
+    shift(this.place);
 
     // Sparse point-of-interest keys move with their locations.
     const move = <T>(sparse: Map<number, T>): Map<number, T> =>

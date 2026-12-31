@@ -52,6 +52,7 @@ Dates are in UTC.
 - Added a statistics panel charting altitude and speed over time for the selected device. Contributed by abernicht.
 - Dragging across the statistics graph zooms the displayed period to the selection, with a button to go back.
 - Added an accent color to Display settings, which replaces the configured `primaryColor` in that browser. Contributed by abernicht.
+- The statistics panel now counts the countries and cities visited in the selected period, and lists them when opened. A city counts after a stay of 15 minutes; others are listed as passed through. The places come from the recorder's reverse geocoding, and history stored in the browser is fetched again once to include them. Upstream owntracks/frontend#141.
 - The accuracy filter can now get looser when zooming out ("Loosen when zoomed out" in Display settings, or `filters.accuracyByZoom`), so that a long trip keeps its less accurate locations while a walk stays precise. Upstream owntracks/frontend#84.
 - Points of interest sent with a photo now show it as a thumbnail on the map. Clicking any point of interest opens a popup with the full thumbnail and details. History stored in the browser is fetched again once to include the photos. Upstream owntracks/frontend#140.
 - Added a fog of war to Display settings, which covers the map except for the places visited in the selected period. The cleared radius is set by `map.fog.radius`. Upstream owntracks/frontend#141.

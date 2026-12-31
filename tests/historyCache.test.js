@@ -187,10 +187,13 @@ describe("getCachedHistory", () => {
     expect(fetchHistory).toHaveBeenCalledTimes(1);
   });
 
-  test("keeps the photos of points of interest", async () => {
+  test("keeps places and the photos of points of interest", async () => {
     const page = await openPage();
     const fetchHistory = recorder();
-    const photo = { poi: "Lunch", image: "/9j/4A==", imagename: "IMG_1" };
+    const photo = {
+      ...{ poi: "Lunch", image: "/9j/4A==", imagename: "IMG_1" },
+      ...{ cc: "FR", locality: "Tours" },
+    };
     fetchHistory.mockResolvedValue([
       { _type: "location", tst: june(1, 12), lat: 1, lon: 2, ...photo },
     ]);

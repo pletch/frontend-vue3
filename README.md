@@ -47,6 +47,7 @@ This fork introduces several major architectural improvements and features over 
 - High-performance native WebGL hardware acceleration via MapLibre GL JS
 - Automatic live WebSocket location injection for real-time tracking without API reloads
 - Calculation of distance travelled
+- Cities and countries visited, if the recorder has [reverse geocoding](https://github.com/owntracks/recorder#reverse-geo) set up
 - Fetched location history is kept in the browser, so older days load without another request
 - Export of the location history as JSON, GPX, GeoJSON or CSV
 - Highly customisable

@@ -210,3 +210,16 @@ describe("photos of points of interest", () => {
     expect(track.at(0)).not.toHaveProperty("image");
   });
 });
+
+test("the place of a location moves along when one is inserted", () => {
+  const track = Track.from("alice", "phone", [
+    loc(1, { cc: "fr", locality: "Tours" }),
+    loc(3, { cc: "DE" }),
+  ]);
+  track.insert(1, loc(2));
+  expect([0, 1, 2].map((i) => track.placeAt(i))).toEqual([
+    { code: "FR", city: "Tours" },
+    { code: "", city: "" },
+    { code: "DE", city: "" },
+  ]);
+});
