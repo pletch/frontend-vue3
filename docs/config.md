@@ -25,6 +25,7 @@ window.owntracks.config = {};
 - `api`
   - [`baseUrl`](#apibaseurl)
   - [`historySlice`](#apihistoryslice)
+  - [`cache`](#apicache)
   - [`fetchOptions`](#apifetchoptions)
 - [`endDateTime`](#enddatetime)
 - `filters`
@@ -319,6 +320,33 @@ Set `enabled` to `false` to issue a single request per device as before.
     // Slices are widened rather than exceeding this, so a very long range
     // cannot turn into hundreds of requests.
     maxSlices: 32,
+  }
+  ```
+
+### `api.cache`
+
+Keeps fetched location history in the browser (in IndexedDB), so that only days
+that have not been loaded before are requested from the recorder.
+
+The most recent days, set by `minAge`, are always requested, since a phone that
+was offline can still add to them. Stored days are requested again after
+`maxAge`. Changes made on the recorder to older days, such as removed or
+imported locations, therefore show up late. To see them right away, use "Clear
+stored history" in "Display settings".
+
+The history stays in the browser after closing the page, readable by anyone who
+can use that browser profile. Set `enabled` to `false` on shared computers. This
+also removes what was stored before, the next time the page is opened.
+
+- Type: [`Object`]
+- Default:
+  ```js
+  {
+    enabled: true,
+    // Days that have to pass before a day is stored.
+    minAge: 7,
+    // Days after which a stored day is requested again.
+    maxAge: 30,
   }
   ```
 

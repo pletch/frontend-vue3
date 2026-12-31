@@ -52,6 +52,7 @@ Dates are in UTC.
 - Added a statistics panel charting altitude and speed over time for the selected device. Contributed by abernicht.
 - Dragging across the statistics graph zooms the displayed period to the selection, with a button to go back.
 - Added an accent color to Display settings, which replaces the configured `primaryColor` in that browser. Contributed by abernicht.
+- Fetched location history is now kept in the browser (`api.cache`), so changing the date range or selection only requests days that were not loaded before. The last 7 days are always requested, and "Clear stored history" in Display settings starts over. Upstream owntracks/frontend#163.
 - The Docker container no longer runs as root, and can be run as any user (`--user`) and with a read-only file system. Upstream owntracks/frontend#158.
 - Added an export menu that downloads the shown location history as JSON, GPX, GeoJSON or CSV, one file per device. The files come straight from the recorder, so they hold every recorded field. Upstream owntracks/frontend#165.
 - Added an option in Display settings to move the header to the bottom on phones held upright. Contributed by abernicht.
@@ -104,6 +105,7 @@ Dates are in UTC.
 - The units value left in storage by earlier versions is discarded rather than honoured. No interface has ever written it - there is no units control - so any value there was a frozen configuration default rather than a preference.
 - The close button on a device popup was all but invisible. MapLibre ships it unstyled - a 12px glyph pinned to the corner with no padding of its own - which works against the library's default content padding but not against ours, which is zero: it landed on the border radius as a 7px sliver. It is now a 28px button with its own background, growing to 44px on touch devices, and the device name is kept clear of it.
 
+- Changing the date range several times in quick succession could mix the history of two ranges, because a replaced request took away the means to cancel the one after it.
 - Elevation gain and loss no longer add up GPS jitter. Altitude changes count once they reach `filters.minElevationChange`, 5 m by default; set it to `0` to count every change as before.
 - Elevation gain and loss no longer count a location without an altitude as being at sea level, which added a false descent and climb around each one.
 - A location history crossing the 180th meridian was drawn as a line all the way back around the world. Recorded longitudes wrap into -180..180, so a two-degree step across the seam reads as 358 degrees the other way. Each point's longitude is now shifted by whole turns to sit nearest the one before it, which is what GeoJSON allows longitudes outside the normal range for. Upstream owntracks/frontend#157.

@@ -108,6 +108,8 @@
   "Reset zoom": "Reset zoom",
   "Drag across the graph to zoom in": "Drag across the graph to zoom in",
   "Header at bottom": "Header at bottom",
+  "Clear stored history": "Clear stored history",
+  "cache.hint": "Removes the location history kept in this browser and loads it from the recorder again",
   "Export": "Export",
   "Download the location history": "Download the location history",
   "Exporting…": "Exporting…",

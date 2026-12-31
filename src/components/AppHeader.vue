@@ -140,6 +140,20 @@
             </label>
           </div>
           <div
+            v-if="config.api.cache.enabled"
+            class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2"
+          >
+            <button
+              type="button"
+              class="text-sm text-primary hover:underline disabled:opacity-40"
+              :disabled="locationStore.isLoading"
+              :title="$t('cache.hint')"
+              @click="locationStore.reloadWithoutCache()"
+            >
+              {{ $t("Clear stored history") }}
+            </button>
+          </div>
+          <div
             v-if="isPortraitPhone"
             class="border-t border-gray-200 mt-1 pt-2 px-4 pb-2"
           >

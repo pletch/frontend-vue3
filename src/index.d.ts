@@ -8,6 +8,11 @@ interface Config {
       days: number;
       maxSlices: number;
     };
+    cache: {
+      enabled: boolean;
+      minAge: number;
+      maxAge: number;
+    };
   };
   endDateTime: Date;
   filters: {
