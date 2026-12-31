@@ -1,7 +1,13 @@
 <template>
   <div ref="dropdownRef" class="relative inline-block text-left">
-    <button type="button" class="btn-outline" :title="title" @click="toggle">
-      {{ label }}
+    <button
+      type="button"
+      :class="$slots.icon ? iconClass : 'btn-outline'"
+      :title="title"
+      :aria-label="$slots.icon ? label : undefined"
+      @click="toggle"
+    >
+      <slot name="icon">{{ label }}</slot>
     </button>
     <div
       v-if="active"
@@ -37,6 +43,12 @@ const props = defineProps({
     default: false,
   },
 });
+
+// For an icon standing in for the label where there is no room for text.
+const iconClass = [
+  "touch-target flex p-2 hover:bg-white/20 rounded-full transition-colors",
+  "text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white",
+].join(" ");
 
 const dropdownRef = ref(null);
 const menuRef = ref<HTMLElement | null>(null);

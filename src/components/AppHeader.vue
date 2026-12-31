@@ -340,6 +340,15 @@
           </label>
         </DropdownButton>
       </div>
+      <div :class="menuRowClass">
+        <DownloadIcon
+          v-if="isSmallScreen"
+          class="w-5 h-5"
+          aria-hidden="true"
+          role="img"
+        />
+        <ExportMenu :in-place="isSmallScreen" />
+      </div>
     </nav>
     <nav class="flex items-center space-x-2 px-1 sm:space-x-4 sm:px-2">
       <div
@@ -443,6 +452,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CrosshairIcon,
+  DownloadIcon,
   InfoIcon,
   LayersIcon,
   MenuIcon,
@@ -456,6 +466,7 @@ import {
 import DatePicker from "vue-datepicker-next";
 import "vue-datepicker-next/index.css";
 import DropdownButton from "@/components/DropdownButton.vue";
+import ExportMenu from "@/components/ExportMenu.vue";
 import StatsGraph from "@/components/StatsGraph.vue";
 import { ACCENT_OPTIONS, applyAccent, getStoredAccent } from "@/accent";
 import { headerAtBottom, headerBottom, isPortraitPhone } from "@/ui";
@@ -636,7 +647,7 @@ const shortcuts = computed(() => [
   },
 ]);
 
-const isSmallScreen = computed(() => width.value < 1300);
+const isSmallScreen = computed(() => width.value < 1366);
 
 // Opens towards the map from whichever edge the header is on, and scrolls once
 // it fills the screen.

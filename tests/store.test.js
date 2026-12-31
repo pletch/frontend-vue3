@@ -919,3 +919,45 @@ describe("populateStateFromQuery", () => {
     expect(store.startDateTime).toBe(before);
   });
 });
+
+describe("shownDevices", () => {
+  /** @type {ReturnType<typeof useLocationStore>} */
+  let store;
+
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    store = useLocationStore();
+    store.setLocationHistory({
+      alice: { phone: [location(100)], tablet: [location(100)], old: [] },
+      bob: { phone: [location(100)] },
+    });
+  });
+
+  test("lists every device that has data", () => {
+    expect(store.shownDevices).toEqual([
+      { user: "alice", device: "phone" },
+      { user: "alice", device: "tablet" },
+      { user: "bob", device: "phone" },
+    ]);
+  });
+
+  test("follows the selected user and device", () => {
+    store.selectedUsers = ["alice"];
+    store.selectedDevice = "tablet";
+    expect(store.shownDevices).toEqual([{ user: "alice", device: "tablet" }]);
+  });
+
+  test("leaves out users hidden as stale", () => {
+    const now = Math.floor(Date.now() / 1000);
+    store.lastLocations = [
+      location(now),
+      location(now - 5 * 86400, { username: "bob" }),
+    ];
+    store.setMapLayerVisibility({ layer: "hideStale", visibility: true });
+    expect(store.shownDevices.map(({ user }) => user)).toEqual([
+      "alice",
+      "alice",
+    ]);
+  });
+});
