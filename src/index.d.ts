@@ -16,6 +16,7 @@ interface Config {
   };
   endDateTime: Date;
   filters: {
+    accuracyByZoom: boolean;
     maxSpeed: number | null;
     minAccuracy: number | null;
     minElevationChange: number;

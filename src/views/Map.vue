@@ -1191,6 +1191,7 @@ const HISTORY_POINT_CLICK_PADDING = 3;
 
 let historyPopup: MapLibrePopup | null = null;
 let historyPopupUser: User | null = null;
+let historyPopupAccuracy: number | undefined;
 
 /** Close the open history-point popup, if any. */
 const closeHistoryPopup = (): void => {
@@ -1247,6 +1248,7 @@ const openHistoryPopup = (
 
   historyPopup = popup;
   historyPopupUser = user;
+  historyPopupAccuracy = location.acc;
 };
 
 /**
@@ -1357,7 +1359,8 @@ onMounted(async () => {
     const zoom = Math.floor(created.getZoom());
     if (zoom === lastSampledZoom) return;
     lastSampledZoom = zoom;
-    updateGeoJSON();
+    // Filtering again publishes new data, which redraws the map by itself.
+    if (!locationStore.setFilterZoom(zoom)) updateGeoJSON();
   });
 
   // Culling is tied to the viewport, so redraw when the map leaves what was
@@ -1433,6 +1436,14 @@ watch(
     locationStore.maxSpeed,
   ],
   closeHistoryPopup
+);
+watch(
+  () => locationStore.drawnMinAccuracy,
+  (threshold) => {
+    if (threshold !== null && (historyPopupAccuracy ?? 0) > threshold) {
+      closeHistoryPopup();
+    }
+  }
 );
 watch(
   () => locationStore.staleFilteredUsers,

@@ -96,6 +96,10 @@ function useThresholdChoice(key: string) {
   });
 }
 
+// Zoom level from which the accuracy filter applies as set, when it follows the
+// zoom level: about where a walk of a few kilometers fills the screen.
+const FULL_ACCURACY_ZOOM = 13;
+
 export const useLocationStore = defineStore("location", () => {
   // State
   const isLoading = ref(false);
@@ -328,6 +332,39 @@ export const useLocationStore = defineStore("location", () => {
     return minAccuracyChoice.value === "off" ? null : minAccuracyChoice.value;
   });
 
+  const accuracyByZoomChoice = useLocalStorage<boolean | null>(
+    "owntracks-accuracy-by-zoom",
+    null,
+    {
+      serializer: {
+        read: (raw: string) =>
+          raw === "true" ? true : raw === "false" ? false : null,
+        write: (value) => String(value),
+      },
+    }
+  );
+
+  /** Whether the accuracy filter gets looser when zooming out. */
+  const accuracyByZoom = computed(
+    () => accuracyByZoomChoice.value ?? config.filters.accuracyByZoom
+  );
+
+  // Zoom level of the map, or null until it is known.
+  const filterZoom = ref<number | null>(null);
+
+  /**
+   * The accuracy threshold for what is drawn.
+   *
+   * Zooming out by one level halves the size of an inaccuracy on screen, so
+   * the threshold doubles.
+   */
+  const drawnMinAccuracy = computed<number | null>(() => {
+    const strictest = minAccuracy.value;
+    if (strictest === null || !accuracyByZoom.value) return strictest;
+    const zoom = Math.floor(filterZoom.value ?? FULL_ACCURACY_ZOOM);
+    return strictest * 2 ** Math.max(0, FULL_ACCURACY_ZOOM - zoom);
+  });
+
   /** The highest speed believed, in km/h, found in the same way. */
   const maxSpeed = computed<number | null>(() => {
     if (maxSpeedChoice.value === null) return config.filters.maxSpeed || null;
@@ -361,6 +398,33 @@ export const useLocationStore = defineStore("location", () => {
   }
 
   /**
+   * Let the accuracy filter follow the zoom level, or stop it from doing so.
+   *
+   * The totals always use the threshold as set, so they are not affected.
+   *
+   * @param value Whether to follow the zoom level
+   */
+  function setAccuracyByZoom(value: boolean): void {
+    const before = drawnMinAccuracy.value;
+    accuracyByZoomChoice.value = value;
+    if (drawnMinAccuracy.value !== before) rebuildDerived();
+  }
+
+  /**
+   * Tell the filters the zoom level of the map.
+   *
+   * @param zoom Zoom level
+   * @returns True if that changed which locations are drawn
+   */
+  function setFilterZoom(zoom: number): boolean {
+    const before = drawnMinAccuracy.value;
+    filterZoom.value = zoom;
+    if (drawnMinAccuracy.value === before) return false;
+    rebuildDerived();
+    return true;
+  }
+
+  /**
    * Apply a new speed limit for recognizing outliers.
    *
    * @param value Speed in km/h, or null for no filter
@@ -375,15 +439,19 @@ export const useLocationStore = defineStore("location", () => {
   // Outliers are found per track. Rebuilding the derivation starts over.
   let outlierDetectors = new WeakMap<Track, OutlierDetector>();
 
-  /** Whether a location is too inaccurate to be used. */
-  function isInaccurate(track: Track, index: number): boolean {
+  /** Whether a location is less accurate than a threshold. */
+  function isInaccurate(
+    track: Track,
+    index: number,
+    threshold: number | null
+  ): boolean {
     // NaN marks an unreported accuracy, and NaN comparisons are false, so an
     // unreported value is kept just as a missing field used to be.
-    return minAccuracy.value !== null && track.acc[index] > minAccuracy.value;
+    return threshold !== null && track.acc[index] > threshold;
   }
 
   /**
-   * Whether the filters leave a location out of the map and the totals.
+   * Whether the filters leave a location out of the map.
    *
    * @param track Track holding the location
    * @param index Index of the location within the track
@@ -391,7 +459,7 @@ export const useLocationStore = defineStore("location", () => {
    */
   function isFiltered(track: Track, index: number): boolean {
     return (
-      isInaccurate(track, index) ||
+      isInaccurate(track, index, drawnMinAccuracy.value) ||
       Boolean(outlierDetectors.get(track)?.outliers.has(index))
     );
   }
@@ -415,7 +483,7 @@ export const useLocationStore = defineStore("location", () => {
     let outdated = false;
     for (let i = from; i < to; i++) {
       // Inaccurate locations say nothing about the ones around them.
-      if (isInaccurate(track, i)) continue;
+      if (isInaccurate(track, i, drawnMinAccuracy.value)) continue;
       const earliest = detector.add(i);
       if (earliest !== null && earliest < from) outdated = true;
     }
@@ -1043,6 +1111,18 @@ export const useLocationStore = defineStore("location", () => {
     Object.keys(history).forEach((user) => {
       Object.keys(history[user]).forEach((device) => {
         const track = history[user][device];
+        // Filtered separately from the map, whose accuracy threshold can
+        // depend on the zoom level. The totals should not.
+        const used: number[] = [];
+        for (let i = 0; i < track.length; i++) {
+          if (!isInaccurate(track, i, minAccuracy.value)) used.push(i);
+        }
+        const detector =
+          maxSpeed.value === null
+            ? null
+            : new OutlierDetector(track, maxSpeed.value);
+        used.forEach((i) => detector?.add(i));
+
         let lastLatLng = null;
         // The altitude that changes are measured from. It only moves once a
         // change reaches the threshold, so GPS jitter does not add up while a
@@ -1050,8 +1130,8 @@ export const useLocationStore = defineStore("location", () => {
         // rather than read as sea level.
         let referenceAlt: number | null = null;
 
-        for (let i = 0; i < track.length; i++) {
-          if (isFiltered(track, i)) continue;
+        for (const i of used) {
+          if (detector?.outliers.has(i)) continue;
           const latLng = { lat: track.lat[i], lng: track.lon[i] };
 
           if (lastLatLng !== null) {
@@ -1201,6 +1281,10 @@ export const useLocationStore = defineStore("location", () => {
     unitsChoice,
     minAccuracy,
     setMinAccuracy,
+    accuracyByZoom,
+    setAccuracyByZoom,
+    drawnMinAccuracy,
+    setFilterZoom,
     maxSpeed,
     setMaxSpeed,
     isFiltered,

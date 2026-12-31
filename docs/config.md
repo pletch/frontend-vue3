@@ -29,6 +29,7 @@ window.owntracks.config = {};
   - [`fetchOptions`](#apifetchoptions)
 - [`endDateTime`](#enddatetime)
 - `filters`
+  - [`accuracyByZoom`](#filtersaccuracybyzoom)
   - [`maxSpeed`](#filtersmaxspeed)
   - [`minAccuracy`](#filtersminaccuracy)
   - [`minElevationChange`](#filtersminelevationchange)
@@ -130,6 +131,21 @@ Initial end date and time (browser timezone) for fetched data.
     endDateTime: new Date(1970, 1, 1),
   };
   ```
+
+### `filters.accuracyByZoom`
+
+Whether [`filters.minAccuracy`](#filtersminaccuracy) gets looser when zooming out, where inaccurate
+locations matter less. It applies as set from zoom level 13, and doubles for every level below that: a
+setting of 10 meters allows 20 meters at level 12 and 160 meters at level 9.
+
+This only changes what is drawn on the map. The travelled distance and elevation gain / loss always
+use the accuracy as set, so that they do not depend on the zoom level.
+
+This is the starting value for "Loosen when zoomed out" in "Display settings", which is shown while the
+accuracy filter is on.
+
+- Type: [`Boolean`]
+- Default: `false`
 
 ### `filters.maxSpeed`
 
