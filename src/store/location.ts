@@ -1102,6 +1102,26 @@ export const useLocationStore = defineStore("location", () => {
     }
   }
 
+  /**
+   * Find the locations of a track that count towards totals.
+   *
+   * Filtered separately from the map, whose accuracy threshold can depend on
+   * the zoom level. Totals should not.
+   *
+   * @param track Track to filter
+   * @returns Indices of the locations the filters leave
+   */
+  function usedLocations(track: Track): number[] {
+    const accurate: number[] = [];
+    for (let i = 0; i < track.length; i++) {
+      if (!isInaccurate(track, i, minAccuracy.value)) accurate.push(i);
+    }
+    if (maxSpeed.value === null) return accurate;
+    const detector = new OutlierDetector(track, maxSpeed.value);
+    accurate.forEach((i) => detector.add(i));
+    return accurate.filter((i) => !detector.outliers.has(i));
+  }
+
   function updateTravelStats(history: TrackHistory): void {
     const start = Date.now();
     let dist = 0;
@@ -1111,18 +1131,6 @@ export const useLocationStore = defineStore("location", () => {
     Object.keys(history).forEach((user) => {
       Object.keys(history[user]).forEach((device) => {
         const track = history[user][device];
-        // Filtered separately from the map, whose accuracy threshold can
-        // depend on the zoom level. The totals should not.
-        const used: number[] = [];
-        for (let i = 0; i < track.length; i++) {
-          if (!isInaccurate(track, i, minAccuracy.value)) used.push(i);
-        }
-        const detector =
-          maxSpeed.value === null
-            ? null
-            : new OutlierDetector(track, maxSpeed.value);
-        used.forEach((i) => detector?.add(i));
-
         let lastLatLng = null;
         // The altitude that changes are measured from. It only moves once a
         // change reaches the threshold, so GPS jitter does not add up while a
@@ -1130,8 +1138,7 @@ export const useLocationStore = defineStore("location", () => {
         // rather than read as sea level.
         let referenceAlt: number | null = null;
 
-        for (const i of used) {
-          if (detector?.outliers.has(i)) continue;
+        for (const i of usedLocations(track)) {
           const latLng = { lat: track.lat[i], lng: track.lon[i] };
 
           if (lastLatLng !== null) {
@@ -1288,6 +1295,7 @@ export const useLocationStore = defineStore("location", () => {
     maxSpeed,
     setMaxSpeed,
     isFiltered,
+    usedLocations,
     layers,
     startDateTime,
     endDateTime,

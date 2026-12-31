@@ -20,7 +20,7 @@ import moment from "moment";
 const DB_NAME = "owntracks-history";
 // Raised whenever `trim` keeps more fields, so that days stored without them are
 // fetched again.
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE = "days";
 const DAY = 24 * 60 * 60;
 
@@ -120,9 +120,10 @@ function getDatabase(): Promise<IDBDatabase | null> {
 /** Keep only the fields the app reads from history; see `Track`. */
 function trim(location: OTLocation): OTLocation {
   const { _type, tst, lat, lon, acc, alt, vel, motionactivities } = location;
-  const { poi, image, imagename } = location;
+  const { cc, locality, poi, image, imagename } = location;
   return {
     ...{ _type, tst, lat, lon, acc, alt, vel, motionactivities },
+    ...(cc && { cc, locality }),
     ...(poi && { poi, image, imagename }),
   };
 }
